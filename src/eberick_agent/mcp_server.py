@@ -603,6 +603,48 @@ def eberick_analyze_report(
 
 
 @mcp.tool()
+def eberick_analyze_elements(
+    floors: Optional[List[str]] = None,
+    types: Optional[List[str]] = None,
+    project_dir: Optional[str] = None,
+    out_md: Optional[str] = None,
+    out_json: Optional[str] = None,
+) -> Dict[str, Any]:
+    """[Eberick] Extrai detalhadamente esforços, taxas de armadura, nº de barras, erros e TODAS
+    as bitolas permitidas pelo Eberick por elemento dimensionado:
+      - Pilares em prumada (Fd, esbeltez, barras, taxa %, As, Mrd/Msd, bitolas B/H/estribo)
+      - Vigas (Nó negativas, Vão positivas + porta-estribo, Cisalhamento estribos/ramos + HTML Md/Vd/taxa/fissura + ELS)
+      - Lajes (Positiva X+/Y+ com Mdx/Mdy/As_calc e Negativa por continuidade)
+      - Fundações (Sapatas e Blocos com F, estacas, armaduras e erros)."""
+    import json as _json
+    from eberick_agent.core.element_extractor import (
+        extract_all_elements,
+        render_detailed_elements_md,
+    )
+    out = extract_all_elements(
+        _drv(),
+        floors=floors,
+        types=types,
+        project_dir=project_dir,
+    )
+    md_text = render_detailed_elements_md(out)
+    if out_md:
+        mp = os.path.abspath(out_md)
+        os.makedirs(os.path.dirname(mp) or ".", exist_ok=True)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        out["saved_md"] = mp
+    if out_json:
+        jp = os.path.abspath(out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            _json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp
+    out["markdown_report"] = md_text
+    return out
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()

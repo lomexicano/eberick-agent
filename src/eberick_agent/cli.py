@@ -764,6 +764,40 @@ def cmd_analyze_report(args):
         print(md_text)
 
 
+def cmd_analyze_elements(args):
+    from eberick_agent.core.element_extractor import (
+        extract_all_elements,
+        render_detailed_elements_md,
+    )
+    drv = _connect(quiet=True)
+    types = [t.strip() for t in args.types.split(",") if t.strip()] if args.types else None
+    out = extract_all_elements(
+        drv,
+        floors=args.floor,
+        types=types,
+        project_dir=args.project_dir,
+    )
+    md_text = render_detailed_elements_md(out)
+
+    if args.out_md:
+        mp_out = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp_out) or ".", exist_ok=True)
+        with open(mp_out, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        out["saved_md"] = mp_out
+    if args.out_json:
+        jp_out = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp_out) or ".", exist_ok=True)
+        with open(jp_out, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp_out
+
+    if args.json:
+        _out(out, True)
+    else:
+        print(md_text)
+
+
 def cmd_run_cad(args):
     drv = _connect(quiet=True)
     fields = _parse_kv_list(args.set) if args.set else None
@@ -1383,6 +1417,17 @@ def build_parser():
     p_ar.add_argument("--out-json", help="Salvar JSON estruturado")
     p_ar.add_argument("--out-md", help="Salvar relatório executivo em Markdown")
     p_ar.set_defaults(func=cmd_analyze_report)
+
+    p_ael = sp_an.add_parser(
+        "elements",
+        help="[Eberick] Extrai esforços, taxas de aço, nº de barras e TODAS as bitolas permitidas por elemento (pilares, vigas, lajes, fundações)",
+    )
+    p_ael.add_argument("--floor", action="append", help="Pavimento(s) a extrair (repetível; padrão: todos os pavimentos da edificação)")
+    p_ael.add_argument("--types", default="pilares,vigas,lajes,sapatas,blocos", help="Tipos separados por vírgula (padrão: pilares,vigas,lajes,sapatas,blocos)")
+    p_ael.add_argument("--project-dir", help="Pasta do projeto ou .prj para enriquecer vigas/lajes/fundações com HTMLs de cálculo e flechas ELS")
+    p_ael.add_argument("--out-json", help="Salvar dados detalhados em JSON")
+    p_ael.add_argument("--out-md", help="Salvar relatório detalhado em Markdown")
+    p_ael.set_defaults(func=cmd_analyze_elements)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")

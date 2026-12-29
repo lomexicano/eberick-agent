@@ -349,6 +349,120 @@ def parse_vigas_geral_html(html_path: str) -> Dict[str, Any]:
     return {"file": abs_p, "count": len(vigas), "vigas": vigas}
 
 
+def _re_float(pattern: str, text: str) -> Optional[float]:
+    m = re.search(pattern, text, re.I)
+    return _to_float(m.group(1)) if m else None
+
+
+def parse_viga_calculo_html(html_path: str) -> Dict[str, Any]:
+    """
+    Faz parse detalhado de `Pav*_Vigas_<Viga>_Calculo.html` (gerado por Relatórios -> Dados/Cálculos):
+      - Por vão: seção (bw x h), Md (kgf.m), As_calc (cm²), As_adot, yLN (cm), d (cm), % armad., fiss (mm)
+      - Por nó: Md (kgf.m), As_calc (cm²), yLN (cm), % armad., fiss (mm)
+      - Cisalhamento por vão: Vd (tf), VRd2 (tf), Vd/VRd2, Vc0 (tf), Aswmin
+    """
+    abs_p = os.path.abspath(html_path)
+    content = _read_eberick_html(abs_p)
+    parser = _HTMLTableExtractor()
+    parser.feed(content)
+    parser.close()
+
+    vaos: List[Dict[str, Any]] = []
+    nos: List[Dict[str, Any]] = []
+    cisalhamento: List[Dict[str, Any]] = []
+
+    for tbl in parser.tables:
+        if not tbl or not tbl[0]:
+            continue
+        hdr = " ".join(tbl[0]).lower()
+        if "vão trechos" in hdr and "flexão" in hdr:
+            for row in tbl[1:]:
+                if len(row) < 5:
+                    continue
+                sec, flex, fin = row[1], row[2], row[4]
+                vaos.append({
+                    "trecho": row[0],
+                    "bw_cm": _re_float(r"bw\s*=\s*([\d.,]+)", sec),
+                    "h_cm": _re_float(r"(?:cm|\b)h\s*=\s*([\d.,]+)", sec),
+                    "Md_kgfm": _re_float(r"Md\s*=\s*(-?[\d.,]+)", flex),
+                    "As_calc_cm2": _re_float(r"As\s*=\s*([\d.,]+)", flex),
+                    "yLN_cm": _re_float(r"yLN\s*=\s*([\d.,]+)", flex),
+                    "As_final_cm2": _re_float(r"As\s*=\s*([\d.,]+)", fin),
+                    "taxa_armadura_pct": _re_float(r"%\s*armad\.?\s*=\s*([\d.,]+)", fin),
+                    "fissura_mm": _re_float(r"fiss\s*=\s*([\d.,]+)", fin),
+                    "d_cm": _re_float(r"\bd\s*=\s*([\d.,]+)", fin),
+                })
+        elif hdr.startswith("nó") and "flexão" in hdr:
+            for row in tbl[1:]:
+                if len(row) < 3:
+                    continue
+                flex, fin = row[1], row[2]
+                nos.append({
+                    "no": row[0],
+                    "Md_kgfm": _re_float(r"Md\s*=\s*(-?[\d.,]+)", flex),
+                    "As_calc_cm2": _re_float(r"As\s*=\s*([\d.,]+)", flex),
+                    "yLN_cm": _re_float(r"yLN\s*=\s*([\d.,]+)", flex),
+                    "As_final_cm2": _re_float(r"As\s*=\s*([\d.,]+)", fin),
+                    "taxa_armadura_pct": _re_float(r"%\s*armad\.?\s*=\s*([\d.,]+)", fin),
+                    "fissura_mm": _re_float(r"fiss\s*=\s*([\d.,]+)", fin),
+                })
+        elif "cisalhamento" in hdr and "torção" in hdr and "armadura" not in hdr:
+            for row in tbl[1:]:
+                if len(row) < 4:
+                    continue
+                cis = row[1]
+                comb = row[3]
+                cisalhamento.append({
+                    "trecho": row[0],
+                    "Vd_tf": _re_float(r"Vd\s*=\s*([\d.,]+)", cis),
+                    "VRd2_tf": _re_float(r"VRd2\s*=\s*([\d.,]+)", cis),
+                    "relacao_Vd_VRd2": _re_float(r"=\s*([\d.,]+)", comb),
+                })
+
+    return {"file": abs_p, "vaos": vaos, "nos": nos, "cisalhamento": cisalhamento}
+
+
+def parse_vigas_calculo_dir(docs_dir: str) -> Dict[str, Dict[str, Any]]:
+    """Indexa todos os `*_Vigas_<Nome>_Calculo.html` encontrados em `docs_dir` por nome de viga (ex: 'V1')."""
+    out: Dict[str, Dict[str, Any]] = {}
+    if not docs_dir or not os.path.isdir(docs_dir):
+        return out
+    for fn in sorted(os.listdir(docs_dir)):
+        m = re.match(r"Pav\d+_Vigas_([A-Za-z0-9]+)_Calculo\.html$", fn, re.I)
+        if m:
+            vname = m.group(1).upper()
+            try:
+                out[vname] = parse_viga_calculo_html(os.path.join(docs_dir, fn))
+            except Exception:
+                pass
+    return out
+
+
+def parse_cargas_fundacao_html(html_path: str) -> List[Dict[str, Any]]:
+    """Extrai cargas verticais por elemento de fundação de `Projeto_CargasFundacao.html`."""
+    abs_p = os.path.abspath(html_path)
+    if not os.path.exists(abs_p):
+        return []
+    content = _read_eberick_html(abs_p)
+    parser = _HTMLTableExtractor()
+    parser.feed(content)
+    parser.close()
+    rows_out = []
+    for tbl in parser.tables:
+        for row in tbl:
+            if len(row) >= 14 and re.match(r"^[A-Z]+\d+", row[0]):
+                rows_out.append({
+                    "elemento": row[0],
+                    "secao_cm": row[1],
+                    "peso_proprio_tf": _to_float(row[2]),
+                    "adicional_tf": _to_float(row[3]),
+                    "acidental_tf": _to_float(row[7]),
+                    "carga_max_positiva_tf": _to_float(row[12]),
+                    "carga_max_negativa_tf": _to_float(row[13]),
+                })
+    return rows_out
+
+
 def find_project_docs_dir(project_dir_or_prj: str) -> Optional[str]:
     """Resolve `<pasta do projeto>/Arquivos do projeto/Documentos/Eberick` a partir do .prj ou pasta."""
     p = os.path.abspath(project_dir_or_prj)
