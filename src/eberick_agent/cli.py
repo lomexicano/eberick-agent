@@ -674,20 +674,47 @@ def cmd_presize(args):
 
 def cmd_analyze_process(args):
     drv = _connect(quiet=True)
+    # Presets para otimizar tempo em projetos grandes:
+    #   portico  -> só análise estática linear (integridade do pórtico)
+    #   elu      -> análise estática + dimensionamento de elementos (sem flechas ELS)
+    #   els      -> análise estática + deslocamentos pórtico e lajes (sem dimensionar)
+    #   completo -> tudo (ELU + dimensionamento + redistribuição + flechas pórtico e lajes)
+    preset = (args.preset or "completo").lower()
+    if preset == "portico":
+        do_elu, do_dim, do_redist, do_fp, do_fl = True, False, False, False, False
+    elif preset == "elu":
+        do_elu, do_dim, do_redist, do_fp, do_fl = True, True, False, False, False
+    elif preset == "els":
+        do_elu, do_dim, do_redist, do_fp, do_fl = True, False, False, True, True
+    else:
+        do_elu, do_dim, do_redist, do_fp, do_fl = True, True, True, True, True
+
+    if args.no_elu:
+        do_elu = False
+    if args.no_dim:
+        do_dim = False
+    if args.no_redist:
+        do_redist = False
+    if args.no_flechas_portico:
+        do_fp = False
+    if args.no_flechas_lajes:
+        do_fl = False
+
     res = drv.process_structure(
-        analise_estatica=(not args.no_elu),
+        analise_estatica=do_elu,
         etapas_construtivas=args.etapas,
-        dimensionar=(not args.no_dim),
-        verificar_redistribuicao=(not args.no_redist),
-        flechas_portico=(not args.no_flechas_portico),
+        dimensionar=do_dim,
+        verificar_redistribuicao=do_redist,
+        flechas_portico=do_fp,
         flechas_portico_fissurada=(not args.rigidez_configurada),
-        flechas_lajes=(not args.no_flechas_lajes),
+        flechas_lajes=do_fl,
         flechas_lajes_fissurada=(not args.rigidez_configurada),
         dinamica_portico=args.dinamica_portico,
         dinamica_lajes=args.dinamica_lajes,
         generate_diagnostico=args.diagnostico,
         apply=args.apply,
     )
+    res["preset"] = preset
     _out(res, True if args.json else False)
 
 
@@ -699,7 +726,8 @@ def cmd_analyze_errors(args):
     else:
         print(f"=== Erros de Dimensionamento ({res['total_elements_with_errors']} elemento(s)) ===")
         for e in res["errors"]:
-            print(f"  - [{e['pavimento']}] {e['elemento']}: {e['erro']}")
+            tag = f"{e['pavimento']} / {e['categoria']}" if e.get("categoria") and e["categoria"] != e["pavimento"] else e["pavimento"]
+            print(f"  - [{tag}] {e['elemento']}: {e['erro']}")
             for d in e.get("detalhes") or []:
                 print(f"      * {d}")
 
@@ -776,7 +804,46 @@ def cmd_analyze_elements(args):
         floors=args.floor,
         types=types,
         project_dir=args.project_dir,
+        include_deflections=args.include_deflections,
     )
+    md_text = render_detailed_elements_md(out)
+
+    if args.out_md:
+        mp_out = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp_out) or ".", exist_ok=True)
+        with open(mp_out, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        out["saved_md"] = mp_out
+    if args.out_json:
+        jp_out = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp_out) or ".", exist_ok=True)
+        with open(jp_out, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp_out
+
+    if args.json:
+        _out(out, True)
+    else:
+        print(md_text)
+
+
+def cmd_analyze_deflections(args):
+    from eberick_agent.core.element_extractor import (
+        extract_beam_deflections_floor,
+        render_detailed_elements_md,
+    )
+    drv = _connect(quiet=True)
+    floors = args.floor or [p["nome"] for p in drv.list_floors().get("pavimentos", [])]
+    blocks = []
+    for fl in floors:
+        out_dxf = None
+        if args.out_dxf_dir:
+            os.makedirs(os.path.abspath(args.out_dxf_dir), exist_ok=True)
+            safe_fl = "".join(c if c.isalnum() or c in "-_" else "_" for c in fl)
+            out_dxf = os.path.join(os.path.abspath(args.out_dxf_dir), f"deslocamentos_{safe_fl}.dxf")
+        blocks.append(extract_beam_deflections_floor(drv, fl, out_dxf=out_dxf))
+
+    out = {"project": drv.get_project_name(), "floors": floors, "deslocamentos_vigas": blocks}
     md_text = render_detailed_elements_md(out)
 
     if args.out_md:
@@ -1393,6 +1460,7 @@ def build_parser():
     sp_an = p_an.add_subparsers(dest="an_cmd", required=True)
 
     p_ap = sp_an.add_parser("process", help="[Eberick] Configura e dispara 'Análise -> Processar' e lê resultados/avisos (dry-run sem --apply)")
+    p_ap.add_argument("--preset", default="completo", choices=["portico", "elu", "els", "completo"], help="Perfil rápido: 'portico' (só estática), 'elu' (+dimensionar), 'els' (+flechas), 'completo' (tudo)")
     p_ap.add_argument("--no-elu", action="store_true", help="Desmarcar 'Análise estática linear'")
     p_ap.add_argument("--etapas", action="store_true", help="Marcar 'Verificação das etapas construtivas'")
     p_ap.add_argument("--no-dim", action="store_true", help="Desmarcar 'Dimensionamento dos elementos'")
@@ -1420,14 +1488,25 @@ def build_parser():
 
     p_ael = sp_an.add_parser(
         "elements",
-        help="[Eberick] Extrai esforços, taxas de aço, nº de barras e TODAS as bitolas permitidas por elemento (pilares, vigas, lajes, fundações)",
+        help="[Eberick] Extrai esforços, taxas de aço, nº de barras e TODAS as bitolas permitidas por elemento (pilares, vigas, lajes, escadas, fundações)",
     )
     p_ael.add_argument("--floor", action="append", help="Pavimento(s) a extrair (repetível; padrão: todos os pavimentos da edificação)")
-    p_ael.add_argument("--types", default="pilares,vigas,lajes,sapatas,blocos", help="Tipos separados por vírgula (padrão: pilares,vigas,lajes,sapatas,blocos)")
+    p_ael.add_argument("--types", default="pilares,vigas,lajes,escadas,sapatas,blocos", help="Tipos separados por vírgula (padrão: pilares,vigas,lajes,escadas,sapatas,blocos)")
+    p_ael.add_argument("--include-deflections", action="store_true", help="Incluir também a tabela completa de deslocamentos de vigas (Alt+X + GDWG DXF)")
     p_ael.add_argument("--project-dir", help="Pasta do projeto ou .prj para enriquecer vigas/lajes/fundações com HTMLs de cálculo e flechas ELS")
     p_ael.add_argument("--out-json", help="Salvar dados detalhados em JSON")
     p_ael.add_argument("--out-md", help="Salvar relatório detalhado em Markdown")
     p_ael.set_defaults(func=cmd_analyze_elements)
+
+    p_adef = sp_an.add_parser(
+        "deflections",
+        help="[Eberick] Extrai via 'Deslocamentos (Alt+X)' + exportação 'GDWG' DXF a tabela completa de flechas de vigas (Imediata, Recalculada, Diferida, Total, Var. EI % e Excessivas)",
+    )
+    p_adef.add_argument("--floor", action="append", help="Pavimento(s) a exportar (repetível; padrão: todos os pavimentos)")
+    p_adef.add_argument("--out-dxf-dir", help="Pasta opcional para manter os arquivos .dxf exportados via GDWG")
+    p_adef.add_argument("--out-json", help="Salvar tabela consolidada em JSON")
+    p_adef.add_argument("--out-md", help="Salvar tabela consolidada em Markdown")
+    p_adef.set_defaults(func=cmd_analyze_deflections)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")

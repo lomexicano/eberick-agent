@@ -1,34 +1,38 @@
 # -*- coding: utf-8 -*-
 """
-eberick_agent.core.element_extractor - Extração detalhada ao vivo (e enriquecida via HTML)
-de esforços, taxa de armadura, número de barras e TODAS as bitolas permitidas pelo Eberick
-em cada elemento estrutural dimensionado:
+eberick_agent.core.element_extractor - Extração detalhada ao vivo (e enriquecida via HTML/DXF)
+de esforços, taxa de armadura, número de barras, deslocamentos e TODAS as bitolas permitidas
+pelo Eberick em cada elemento estrutural dimensionado:
 
   - Pilares em prumada (`PilarWindow` -> 'Pilares do projeto'):
-      Por pilar e por lance: Esbeltez, Fd, Barras, Taxa de armadura (%), As efetivo (cm²),
-      Mrd/Msd, Estribo, Erros (`Static id=2011`) + bitolas permitidas nos ComboBoxes da guia
-      `Resultado`: `Armadura B` (`40527`), `Armadura H` (`40528`) e `Estribo centro` (`40532`).
+      Garante que a guia `Resultado` esteja ativa (evitando 'Otimização seção' ou
+      'Uniformização armadura'), suporta rolagem acima de 13 pilares e seções circulares.
+      Extrai: Esbeltez, Fd, Barras, Taxa (%), As efetivo, Mrd/Msd, Estribo, Erros (`Static 2011`)
+      + bitolas permitidas em `Armadura B` (`40527`), `Armadura H` (`40528`) e `Estribo` (`40532`).
   - Vigas (`VigaWindow` -> 'Vigas-<Pavimento>'):
-      Por viga:
-        * Guia `Nó` (armaduras negativas superiores + bitolas permitidas `40815` por apoio)
-        * Guia `Vão` (armaduras positivas `40843` + porta-estribo `40845` + bitolas permitidas por trecho)
-        * Guia `Cisalhamento` (estribos `40772` + nº ramos `40773` + opções permitidas por trecho)
-      Enriquecimento automático opcional com HTML nativo (`*_Calculo.html` e `Diagnostico_estrutura.html`)
-      para Md+, Md-, Vd, VRd2, % armadura, yLN, fissuração (mm) e flechas ELS-DEF!
+      Garante que o modo `Trechos (Alt+S)` (`Button id=10415`) esteja ativado, suporta rolagem
+      acima de 13 vigas e verifica explicitamente as guias `Nó` (`40810`/`40815`), `Vão`
+      (`40840`/`40843`/`40845`) e `Cisalhamento` (`40772`/`40773`).
+  - Deslocamentos de Vigas (`Deslocamentos (Alt+X)` + `GDWG` DXF):
+      Abre `Deslocamentos-Vigas-<Pavimento>`, captura a árvore flutuante de 'Flechas excessivas'
+      e 'Viga(s) com erro(s)', exporta a planta/tabela via `GDWG` (DXF AutoCAD 2018) e extrai
+      TODOS os vãos (Imediatos, Recalculados, Diferidos, Total, Variação EI % e flag `excessivo`).
   - Lajes (`LajeWindow` -> 'Lajes-<Pavimento>'):
-      * Guia `Positiva`: por laje (`Edit id=1208`), Mdx+, Mdy+, As_calc (`Static id=410`) +
-        bitolas permitidas em `Arm. X+` (`40204`) e `Arm. Y+` (`40206`).
-      * Guia `Negativa`: por continuidade/apoio (`Edit id=1260`), Md, Md,yn, As_calc (`Static id=410`) +
-        bitolas permitidas em `Arm. Negativa` (`1265`).
+      Guia `Positiva` (por laje `Edit 1208`, Mdx+, Mdy+, As_calc + bitolas `40204`/`40206`)
+      e Guia `Negativa` (por continuidade `Edit 1260`, Md, Md,yn, As_calc + bitolas `1265`).
+  - Escadas (`EscadaWindow` -> 'Escadas-<Pavimento>'):
+      Por escada (`Edit 40338`) e lance/patamar (`Edit 1101`), situação, esforços e erros (`Static 410`).
   - Fundações (`SapataWindow` / `BlocoWindow`):
-      Por sapata/bloco: situação estruturada, carga F (tf), estacas, armaduras e erros (`Static id=2011`),
-      com enriquecimento opcional de `Projeto_CargasFundacao.html`.
+      Por sapata/bloco: situação estruturada, carga F (tf), estacas, armaduras e erros (`Static 2011`).
 """
 import os
 import re
+import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 
+import win32con
 import win32gui
+import win32process
 from pywinauto import mouse
 from pywinauto.keyboard import send_keys
 
@@ -42,13 +46,14 @@ from eberick_agent.core.driver import (
 from eberick_agent.core.report_parser import (
     find_project_docs_dir,
     parse_cargas_fundacao_html,
+    parse_deflections_dxf,
     parse_diagnostico_html,
     parse_vigas_calculo_dir,
 )
 
 
 # ==============================================================================
-# Parsers dos painéis Static (Pilares id=2011, Lajes id=410, Sapatas/Blocos id=2011)
+# Parsers dos painéis Static (Pilares 2011, Lajes/Escadas 410, Sapatas/Blocos 2011)
 # ==============================================================================
 
 def _fnum(s: Optional[str]) -> Optional[float]:
@@ -96,9 +101,10 @@ def parse_pilar_status_text(raw: str) -> Dict[str, Any]:
 
 
 def parse_laje_status_text(raw: str) -> Dict[str, Any]:
-    """Faz parse estruturado do `Static id=410` na LajeWindow (tanto aba Positiva quanto Negativa)."""
+    """Faz parse estruturado do `Static id=410` em LajeWindow / EscadaWindow."""
     out: Dict[str, Any] = {
         "raw_text": raw.strip(),
+        "erro": None,
         "positivos": {},
         "negativos": {},
         "continuidade": {},
@@ -110,7 +116,9 @@ def parse_laje_status_text(raw: str) -> Dict[str, Any]:
         if not s:
             continue
         low = s.lower()
-        if "momentos positivos" in low:
+        if low.startswith("erro "):
+            out["erro"] = s
+        elif "momentos positivos" in low:
             section = "positivos"
             cur_dir = None
         elif "momentos negativos" in low:
@@ -173,7 +181,7 @@ def parse_foundation_status_text(raw: str) -> Dict[str, Any]:
 
 
 # ==============================================================================
-# Helpers de navegação nas janelas OWL (`VigaWindow`, `PilarWindow`, `LajeWindow`, etc.)
+# Helpers de navegação nas janelas OWL + Rolagem Dinâmica (>13 linhas)
 # ==============================================================================
 
 def _find_visible_child_by_class(parent_hwnd: int, cls_name: str) -> Optional[int]:
@@ -201,32 +209,29 @@ def _dismiss_popups():
 
 
 def _open_tree_element_window(drv: EberickDriver, floor_name: Optional[str], node_label: str, tab_prefix: str) -> str:
-    """
-    Abre (ou ativa, se já aberta) uma janela de dimensionamento pela árvore 'Edificação':
-      - floor_name=None, node_label='Pilares em prumada', tab_prefix='Pilares do projeto'
-      - floor_name='Baldrame', node_label='Vigas', tab_prefix='Vigas-Baldrame'
-      - floor_name='Baldrame', node_label='Lajes', tab_prefix='Lajes-Baldrame'
-      - floor_name='Baldrame', node_label='Sapatas', tab_prefix='Sapatas-Baldrame'
-      - floor_name='Baldrame', node_label='Blocos', tab_prefix='Blocos-Baldrame'
-    """
+    """Abre (ou ativa, se já aberta) uma janela de dimensionamento pela árvore 'Edificação'."""
     check_abort()
     drv.ensure_project_open()
     drv._bring_to_front_maximized()
+    drv.close_floating_owl_windows()
     _dismiss_popups()
 
-    # Check if already open in MDI tabs!
     want_tab = tab_prefix.strip().lower()
-    for title, tab in drv.list_croqui_tabs():
-        if want_tab in title.strip().lower():
-            r = tab.rectangle()
-            if r.left > 5 and r.top > 5:
-                mouse.click(coords=(r.mid_point().x, r.mid_point().y))
-            else:
-                tab.select()
-            safe_sleep(0.45)
-            return title
+    # Prefer exact tab title match first (avoids matching 'Deslocamentos-Vigas-Laje 1' when looking for 'Vigas-Laje 1'!)
+    open_tabs = drv.list_croqui_tabs()
+    match_tab = next(((t, tb) for t, tb in open_tabs if t.strip().lower() == want_tab), None)
+    if match_tab is None:
+        match_tab = next(((t, tb) for t, tb in open_tabs if t.strip().lower().startswith(want_tab)), None)
+    if match_tab is not None:
+        title, tab = match_tab
+        r = tab.rectangle()
+        if r.left > 5 and r.top > 5 and r.right < 1550:
+            mouse.click(coords=(r.mid_point().x, r.mid_point().y))
+        else:
+            tab.select()
+        safe_sleep(0.45)
+        return title
 
-    # Open via Edificação tree
     tv_w32 = drv.app_w32.window(handle=drv.tree_hwnd).wrapper_object()
     target_node = None
 
@@ -277,31 +282,25 @@ def _open_tree_element_window(drv: EberickDriver, floor_name: Optional[str], nod
         )
 
     target_node.ensure_visible()
+    safe_sleep(0.12)
+    target_node.select()
     safe_sleep(0.15)
-
-    tv_uia = drv.app_uia.window(handle=drv.tree_hwnd)
-    min_top = 5
-    if floor_name:
-        for ti in tv_uia.descendants(control_type="TreeItem"):
-            if (ti.window_text() or "").strip().lower() == floor_name.strip().lower():
-                fr = ti.rectangle()
-                if fr.left > 5 and fr.top > 5:
-                    min_top = fr.top
-                    break
-    clicked = False
-    for ti in tv_uia.descendants(control_type="TreeItem"):
-        if (ti.window_text() or "").strip().lower() == node_label.strip().lower():
-            r = ti.rectangle()
-            if r.left > 5 and r.top >= min_top:
-                mouse.double_click(coords=(r.mid_point().x, r.mid_point().y))
-                clicked = True
-                break
-    if not clicked:
-        target_node.click_input(double=True)
-    safe_sleep(0.75)
+    # Focus the Win32 TreeView explicitly and press ENTER (100% immune to sibling-floor ambiguity & DPI!)
+    try:
+        cr = target_node.client_rect()
+        sx, sy = win32gui.ClientToScreen(drv.tree_hwnd, ((cr.left + cr.right) // 2, (cr.top + cr.bottom) // 2))
+        mouse.click(coords=(sx, sy))
+        safe_sleep(0.1)
+    except Exception:
+        pass
+    target_node.select()
+    safe_sleep(0.08)
+    send_keys("{ENTER}", pause=0.05)
+    safe_sleep(0.95)
 
     for title, _ in drv.list_croqui_tabs():
-        if want_tab in title.strip().lower():
+        tl = title.strip().lower()
+        if tl == want_tab or tl.startswith(want_tab):
             return title
     return tab_prefix
 
@@ -343,7 +342,7 @@ def _probe_cell(
     """
     Clica em (x, y) dentro de um TGrid16 com ativação inteligente em 2 etapas:
       - 1º clique seleciona a linha/célula (se outro editor estava aberto, fecha-o)
-      - Se nenhum editor aparecer sob (x, y) (ou com `expect_id`), faz um 2º clique para ativar!
+      - Se nenhum editor aparecer sob (x, y) (ou com `expect_id`), faz 2º clique para ativar!
       - Se um ComboBox aparecer, lê texto + TODAS as opções via Win32 `CB_GETLBTEXT` e envia
         `{ESC}` (quando `dismiss_after=True`) para fechar o dropdown sem consumir o próximo clique!
     """
@@ -352,20 +351,19 @@ def _probe_cell(
             for e in editors:
                 if e[1] == expect_id:
                     return e
-        # Prefer editor whose rect contains (x, y)
         for e in editors:
             r = e[2]
             if r[0] - 8 <= x <= r[2] + 8 and r[1] - 8 <= y <= r[3] + 8:
                 return e
         return None
 
-    mouse.click(coords=(x, y))
-    safe_sleep(0.08)
-    hit = _pick(_list_visible_editors(container_hwnd))
-    if hit is None:
+    hit = None
+    for _ in range(3):
         mouse.click(coords=(x, y))
-        safe_sleep(0.08)
+        safe_sleep(0.065)
         hit = _pick(_list_visible_editors(container_hwnd))
+        if hit is not None:
+            break
 
     if hit is None:
         return (None, None, "", None)
@@ -376,16 +374,110 @@ def _probe_cell(
     return (cls, cid, txt, items)
 
 
+def _measure_grid_rows(grid_hwnd: int, click_x: int, edit_id: int) -> Tuple[int, int, int]:
+    """
+    Rola o TGrid16 até o topo e mede dinamicamente:
+      - `row0_top` (Y do topo da 1ª linha de dados, tipicamente gr.top + 44)
+      - `pitch` (altura exata de cada linha em pixels, tipicamente 21px)
+      - `vis_rows` (quantidade de linhas visíveis antes da barra de rolagem, tipicamente 13)
+    """
+    gr = win32gui.GetWindowRect(grid_hwnd)
+    for _ in range(15):
+        mouse.scroll(coords=(click_x, gr[1] + 140), wheel_dist=5)
+    safe_sleep(0.12)
+
+    row0_top = gr[1] + 44
+    pitch = 21
+    _, _, t0, _ = _probe_cell(grid_hwnd, click_x, gr[1] + 53, expect_id=edit_id, dismiss_after=False)
+    eds = [e for e in _list_visible_editors(grid_hwnd) if e[1] == edit_id]
+    if eds:
+        r0 = eds[0][2]
+        row0_top = r0[1]
+        _, _, t1, _ = _probe_cell(grid_hwnd, click_x, r0[3] + 10, expect_id=edit_id, dismiss_after=False)
+        eds1 = [e for e in _list_visible_editors(grid_hwnd) if e[1] == edit_id]
+        if eds1 and eds1[0][2][1] > r0[1]:
+            pitch = eds1[0][2][1] - r0[1]
+            # Re-select row 0 so callers start cleanly at the top
+            _probe_cell(grid_hwnd, click_x, row0_top + pitch // 2, expect_id=edit_id, dismiss_after=False)
+
+    vis_rows = max(1, (gr[3] - 4 - row0_top) // pitch)
+    return row0_top, pitch, vis_rows
+
+
+def _iter_grid_rows(grid_hwnd: int, click_x: int, edit_id: int, max_items: int = 150):
+    """
+    Iterador seguro com rolagem automática sobre qualquer TGrid16 (mesmo com >13 elementos!).
+    Produz `(idx, name, row_y)` deixando a linha selecionada e ativa a cada iteração.
+    """
+    gr = win32gui.GetWindowRect(grid_hwnd)
+    row0_top, pitch, vis_rows = _measure_grid_rows(grid_hwnd, click_x, edit_id)
+    seen = set()
+
+    for idx in range(max_items):
+        check_abort()
+        _dismiss_popups()
+        if idx < vis_rows:
+            y = row0_top + pitch // 2 + idx * pitch
+            _, _, name, _ = _probe_cell(grid_hwnd, click_x, y, expect_id=edit_id, dismiss_after=False)
+        else:
+            # Scroll down 1 row (in Eberick TGrid16, wheel_dist=-3 scrolls 1 row!)
+            y = row0_top + pitch // 2 + (vis_rows - 1) * pitch
+            mouse.scroll(coords=(click_x, gr[1] + 140), wheel_dist=-3)
+            safe_sleep(0.1)
+            _, _, name, _ = _probe_cell(grid_hwnd, click_x, y, expect_id=edit_id, dismiss_after=False)
+            if not name or name in seen:
+                # Fallback: scan bottom 3 visible rows in case wheel moved >1 row or slightly less
+                name = ""
+                for back in range(1, min(4, vis_rows)):
+                    yb = row0_top + pitch // 2 + (vis_rows - 1 - back) * pitch
+                    _, _, cand, _ = _probe_cell(grid_hwnd, click_x, yb, expect_id=edit_id, dismiss_after=False)
+                    if cand and cand not in seen:
+                        name = cand
+                        y = yb
+                        break
+        if not name or name in seen:
+            break
+        seen.add(name)
+        _dismiss_popups()
+        safe_sleep(0.05)
+        yield idx, name, y
+
+
 # ==============================================================================
 # 1. EXTRATOR DE PILARES EM PRUMADA ('Pilares do projeto')
 # ==============================================================================
 
-def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 120) -> Dict[str, Any]:
+def _ensure_pilar_resultado_tab(drv: EberickDriver, pw: int, grid_r: int, nt: int):
     """
-    Abre 'Pilares em prumada' ('Pilares do projeto') e extrai para cada pilar e cada lance:
-      - Situação (`Static id=2011`): erro, esbeltez, Fd (tf), barras, taxa de armadura (%),
-        As efetivo (cm²), Mrd/Msd, estribo
-      - Bitolas permitidas nos ComboBoxes da aba 'Resultado':
+    Garante explicitamente que a guia `Resultado` está ativa em `PilarWindow`
+    (evitando 'Otimização seção' ou 'Uniformização armadura', onde colunas e botões mudam!).
+    """
+    ntr = win32gui.GetWindowRect(nt)
+    gr = win32gui.GetWindowRect(grid_r)
+    nty = (ntr[1] + ntr[3]) // 2
+    # In 'Pilares do projeto': Seção | Carga | Comprimentos e escalas | Resultado | Otimização seção | Uniformização armadura
+    # 'Resultado' tab center sits at ntr.left + 295 (width ~68px: +265..+333)
+    for attempt in range(3):
+        _dismiss_popups()
+        mouse.click(coords=(ntr[0] + 295, nty))
+        safe_sleep(0.22)
+        # Verify by probing Lance col (Edit 1547) or Armadura B (ComboBox 40527)
+        # On 'Otimização seção', Armadura B does not exist; on 'Resultado', col +340 is 40527 or status text has 'Situação do pilar'
+        cls0, cid0, l_txt, _ = _probe_cell(grid_r, gr[0] + 75, gr[1] + 53, expect_id=1547, dismiss_after=False)
+        if cid0 == 1547 and l_txt:
+            # Also verify 'Otimização seção' is NOT active (on Otimização, col +340 is Edit/text, NOT ComboBox 40527)
+            c_b, cid_b, _, _ = _probe_cell(grid_r, gr[0] + 340, gr[1] + 53, expect_id=40527, dismiss_after=True)
+            if cid_b == 40527 or attempt >= 1:
+                return
+        safe_sleep(0.15)
+
+
+def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 150) -> Dict[str, Any]:
+    """
+    Abre 'Pilares em prumada' ('Pilares do projeto') e extrai para cada pilar (incluindo
+    pilares circulares e projetos com >13 pilares via rolagem) e cada lance:
+      - Situação (`Static id=2011`): erro, esbeltez, Fd (tf), barras, taxa (%), As, Mrd/Msd, estribo
+      - Bitolas permitidas nos ComboBoxes da guia `Resultado`:
         `Armadura B` (40527), `Armadura H` (40528), `Estribo centro` (40532)
     """
     tab = _open_tree_element_window(drv, None, "Pilares em prumada", "Pilares do projeto")
@@ -400,53 +492,16 @@ def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 120) -> Dict[
 
     glr = win32gui.GetWindowRect(grid_l)
     gr = win32gui.GetWindowRect(grid_r)
-    ntr = win32gui.GetWindowRect(nt)
-    row_h = 20
-    row0_y = glr[1] + 53
-    max_vis_rows = max(1, (glr[3] - 20 - row0_y) // row_h + 1)
-
-    # Activate 'Resultado' tab (4th tab in PilarWindow: Seção | Carga | Comprimentos e escalas | Resultado)
-    _dismiss_popups()
-    mouse.click(coords=(ntr[0] + 295, (ntr[1] + ntr[3]) // 2))
-    safe_sleep(0.25)
-
-    # Focus left grid at top
-    mouse.click(coords=(glr[0] + 100, row0_y))
-    safe_sleep(0.1)
-    send_keys("^{HOME}", pause=0.05)
-    safe_sleep(0.12)
+    _ensure_pilar_resultado_tab(drv, pw, grid_r, nt)
 
     pillars_out = []
-    seen_names = set()
-
-    for pi in range(max_pillars):
-        check_abort()
-        _dismiss_popups()
-
-        if pi < max_vis_rows:
-            py = row0_y + pi * row_h
-            _, _, pname, _ = _probe_cell(grid_l, glr[0] + 100, py, expect_id=1547, dismiss_after=False)
-        else:
-            # Scroll down 1 row past visible window
-            py = row0_y + (max_vis_rows - 1) * row_h
-            mouse.click(coords=(glr[0] + 100, py))
-            safe_sleep(0.06)
-            send_keys("{ESC}{DOWN}", pause=0.05)
-            safe_sleep(0.12)
-            _, _, pname, _ = _probe_cell(grid_l, glr[0] + 100, py, expect_id=1547, dismiss_after=False)
-
-        if not pname or pname in seen_names:
-            break
-        seen_names.add(pname)
-        _dismiss_popups()
-        safe_sleep(0.08)
-
-        # Walk all lances (rows) in right grid (10101) for this pillar
+    for _, pname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1547, max_items=max_pillars):
         lances = []
         seen_lances = set()
+        pitch_r = 21
         for li in range(30):
-            ly = gr[1] + 53 + li * row_h
-            if ly > gr[3] - 18:
+            ly = gr[1] + 53 + li * pitch_r
+            if ly > gr[3] - 14:
                 break
             _, _, l_txt, _ = _probe_cell(grid_r, gr[0] + 75, ly, expect_id=1547, dismiss_after=False)
             if not l_txt or l_txt in seen_lances:
@@ -455,7 +510,6 @@ def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 120) -> Dict[
             _dismiss_popups()
             safe_sleep(0.05)
 
-            # Read Static id=2011 for THIS specific lance!
             status_raw = get_win_text(st2011) if st2011 else ""
             parsed = parse_pilar_status_text(status_raw)
 
@@ -504,25 +558,41 @@ def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 120) -> Dict[
 # 2. EXTRATOR DE VIGAS POR PAVIMENTO ('Vigas-<Pavimento>')
 # ==============================================================================
 
+def _ensure_viga_trechos_mode(drv: EberickDriver, vw: int):
+    """
+    Garante que o botão `Trechos (Alt+S)` (`Button id=10415`) esteja ativado na `VigaWindow`
+    para que as grades divididas (`TGrid16 id=997` + `id=998`) e as guias Nó/Vão/Cisalhamento
+    estejam no layout esperado!
+    """
+    btn_trechos = drv._find_visible_ctrl(vw, 10415)
+    if btn_trechos:
+        checked = win32gui.SendMessage(btn_trechos, win32con.BM_GETCHECK, 0, 0)
+        if checked != 1:
+            br = win32gui.GetWindowRect(btn_trechos)
+            mouse.click(coords=((br[0] + br[2]) // 2, (br[1] + br[3]) // 2))
+            safe_sleep(0.35)
+
+
 def extract_beams_floor(
     drv: EberickDriver,
     floor_name: str,
-    max_beams: int = 120,
+    max_beams: int = 150,
     docs_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Abre 'Vigas-<floor_name>' e extrai para cada viga:
-      - Guia `Nó`: apoios + armadura negativa superior selecionada e TODAS as bitolas permitidas (`40815`)
-      - Guia `Vão`: trechos/vãos + armadura positiva selecionada/permitidas (`40843`) e porta-estribo (`40845`)
-      - Guia `Cisalhamento`: estribos selecionados/permitidos (`40772`) e nº de ramos (`40773`)
-      - Se `docs_dir` contiver `*_Vigas_<Viga>_Calculo.html` ou `Diagnostico_estrutura.html`,
-        enriquece cada viga com esforços (Md, Vd, VRd2), taxa de aço (% armad.), fissuração (mm)
-        e flechas ELS-DEF!
+    Abre 'Vigas-<floor_name>', garante o modo `Trechos (Alt+S)`, percorre TODAS as vigas
+    (com rolagem automática acima de 13 vigas) e extrai:
+      - Guia `Nó` (`40810`/`40815`): apoios + armadura negativa superior + bitolas permitidas
+      - Guia `Vão` (`40840`/`40843`/`40845`): trechos + positiva + porta-estribo + bitolas permitidas
+      - Guia `Cisalhamento` (`40772`/`40773`): estribos + nº ramos + opções permitidas
+      - Enriquecimento opcional com HTML de cálculo (`*_Calculo.html`) e flechas ELS (`Diagnostico_estrutura.html`).
     """
     tab = _open_tree_element_window(drv, floor_name, "Vigas", f"Vigas-{floor_name}")
     vw = _find_visible_child_by_class(drv.main_hwnd, "VigaWindow")
     if not vw:
         raise RuntimeError(f"Janela 'VigaWindow' não encontrada para '{floor_name}'.")
+
+    _ensure_viga_trechos_mode(drv, vw)
 
     grid_l = drv._find_visible_ctrl(vw, 997)
     grid_r = drv._find_visible_ctrl(vw, 998)
@@ -532,17 +602,12 @@ def extract_beams_floor(
     gr = win32gui.GetWindowRect(grid_r)
     ntr = win32gui.GetWindowRect(nt)
     nty = (ntr[1] + ntr[3]) // 2
-    row_h = 20
-    row0_y = glr[1] + 53
-    max_vis_rows = max(1, (glr[3] - 20 - row0_y) // row_h + 1)
+    pitch_r = 21
 
-    # Exact VigaWindow OWL_Notetab offsets (verified via live screenshot + scan):
-    # Carga (+32), Barra (+76), Seção (+121), Nó (+164), Vão (+206), Cisalhamento (+264)
     TAB_NO_X = ntr[0] + 164
     TAB_VAO_X = ntr[0] + 206
     TAB_CIS_X = ntr[0] + 264
 
-    # Optional offline HTML enrichment
     calc_by_beam = parse_vigas_calculo_dir(docs_dir) if docs_dir else {}
     els_by_beam: Dict[str, List[Dict[str, Any]]] = {}
     if docs_dir and os.path.exists(os.path.join(docs_dir, "Diagnostico_estrutura.html")):
@@ -550,51 +615,29 @@ def extract_beams_floor(
             diag = parse_diagnostico_html(os.path.join(docs_dir, "Diagnostico_estrutura.html"))
             for fl in diag.get("flechas_els") or []:
                 if fl.get("pavimento", "").strip().lower() == floor_name.strip().lower():
-                    els_by_beam.setdefault(fl["elemento"].strip().upper(), []).append(fl)
+                    # Match "V7 (vão 1)" -> "V7"
+                    base_el = fl["elemento"].strip().split()[0].upper()
+                    els_by_beam.setdefault(base_el, []).append(fl)
         except Exception:
             pass
 
-    # Scroll left grid to top
-    _dismiss_popups()
-    mouse.click(coords=(glr[0] + 100, row0_y))
-    safe_sleep(0.1)
-    send_keys("^{HOME}", pause=0.05)
-    safe_sleep(0.12)
-
     beams_out = []
-    seen_names = set()
-
-    for bi in range(max_beams):
-        check_abort()
-        _dismiss_popups()
-
-        if bi < max_vis_rows:
-            by = row0_y + bi * row_h
-            _, _, bname, _ = _probe_cell(grid_l, glr[0] + 100, by, expect_id=1796, dismiss_after=False)
-        else:
-            by = row0_y + (max_vis_rows - 1) * row_h
-            mouse.click(coords=(glr[0] + 100, by))
-            safe_sleep(0.06)
-            send_keys("{ESC}{DOWN}", pause=0.05)
-            safe_sleep(0.12)
-            _, _, bname, _ = _probe_cell(grid_l, glr[0] + 100, by, expect_id=1796, dismiss_after=False)
-
-        if not bname or bname in seen_names:
-            break
-        seen_names.add(bname)
-        _dismiss_popups()
-        safe_sleep(0.08)
-
-        # --- Guia Nó (armaduras negativas superiores: Edit 40810 + ComboBox 40815) ---
-        mouse.click(coords=(TAB_NO_X, nty))
-        safe_sleep(0.16)
+    for _, bname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1796, max_items=max_beams):
+        # --- Guia Nó (garante troca real de aba verificando Edit 40810) ---
         nos = []
-        for ri in range(20):
-            ry = gr[1] + 53 + ri * row_h
-            if ry > gr[3] - 18:
+        for _try in range(2):
+            _dismiss_popups()
+            mouse.click(coords=(TAB_NO_X, nty))
+            safe_sleep(0.16)
+            _, cid0, ap0, _ = _probe_cell(grid_r, gr[0] + 75, gr[1] + 53, expect_id=40810, dismiss_after=False)
+            if cid0 == 40810 and ap0:
                 break
-            _, _, apoio, _ = _probe_cell(grid_r, gr[0] + 75, ry, expect_id=40810, dismiss_after=False)
-            if not apoio:
+        for ri in range(20):
+            ry = gr[1] + 53 + ri * pitch_r
+            if ry > gr[3] - 14:
+                break
+            _, cid, apoio, _ = _probe_cell(grid_r, gr[0] + 75, ry, expect_id=40810, dismiss_after=False)
+            if cid != 40810 or not apoio:
                 break
             _dismiss_popups()
             c_neg, _, t_neg, opts_neg = _probe_cell(grid_r, gr[0] + 890, ry, expect_id=40815, dismiss_after=True)
@@ -606,17 +649,21 @@ def extract_beams_floor(
                 },
             })
 
-        # --- Guia Vão (armaduras positivas 40843 + porta-estribo 40845) ---
-        _dismiss_popups()
-        mouse.click(coords=(TAB_VAO_X, nty))
-        safe_sleep(0.16)
+        # --- Guia Vão (verifica Edit 40840) ---
         vaos = []
-        for ri in range(20):
-            ry = gr[1] + 53 + ri * row_h
-            if ry > gr[3] - 18:
+        for _try in range(2):
+            _dismiss_popups()
+            mouse.click(coords=(TAB_VAO_X, nty))
+            safe_sleep(0.16)
+            _, cid0, tr0, _ = _probe_cell(grid_r, gr[0] + 80, gr[1] + 53, expect_id=40840, dismiss_after=False)
+            if cid0 == 40840 and tr0:
                 break
-            _, _, trecho_lbl, _ = _probe_cell(grid_r, gr[0] + 80, ry, expect_id=40840, dismiss_after=False)
-            if not trecho_lbl:
+        for ri in range(20):
+            ry = gr[1] + 53 + ri * pitch_r
+            if ry > gr[3] - 14:
+                break
+            _, cid, trecho_lbl, _ = _probe_cell(grid_r, gr[0] + 80, ry, expect_id=40840, dismiss_after=False)
+            if cid != 40840 or not trecho_lbl:
                 break
             _dismiss_popups()
             c_pos, _, t_pos, opts_pos = _probe_cell(grid_r, gr[0] + 640, ry, expect_id=40843, dismiss_after=True)
@@ -633,17 +680,17 @@ def extract_beams_floor(
                 },
             })
 
-        # --- Guia Cisalhamento (estribos 40772 + nº ramos 40773) ---
+        # --- Guia Cisalhamento (verifica ComboBox 40772) ---
         _dismiss_popups()
         mouse.click(coords=(TAB_CIS_X, nty))
         safe_sleep(0.16)
         estribos = []
         for ri in range(max(1, len(vaos) + 2)):
-            ry = gr[1] + 53 + ri * row_h
-            if ry > gr[3] - 18:
+            ry = gr[1] + 53 + ri * pitch_r
+            if ry > gr[3] - 14:
                 break
-            c_est, _, t_est, opts_est = _probe_cell(grid_r, gr[0] + 580, ry, expect_id=40772, dismiss_after=True)
-            if c_est != "ComboBox":
+            c_est, cid_e, t_est, opts_est = _probe_cell(grid_r, gr[0] + 580, ry, expect_id=40772, dismiss_after=True)
+            if c_est != "ComboBox" or cid_e != 40772:
                 if ri >= len(vaos):
                     break
                 continue
@@ -681,7 +728,196 @@ def extract_beams_floor(
 
 
 # ==============================================================================
-# 3. EXTRATOR DE LAJES POR PAVIMENTO ('Lajes-<Pavimento>')
+# 3. EXTRATOR DE DESLOCAMENTOS DE VIGAS ('Deslocamentos (Alt+X)' + GDWG DXF)
+# ==============================================================================
+
+def _read_floating_deslocamentos_tree(drv: EberickDriver) -> Dict[str, Any]:
+    """Lê (e fecha) a janela flutuante `OWL_Window:F` 'Deslocamentos - ...' (Flechas excessivas + Vigas com erro)."""
+    res: Dict[str, Any] = {"titulo": None, "flechas_excessivas": [], "vigas_com_erros": []}
+    found = []
+
+    def cb(h, _):
+        try:
+            if win32gui.IsWindowVisible(h):
+                _, p = win32process.GetWindowThreadProcessId(h)
+                if p == drv.pid and win32gui.GetClassName(h) == "OWL_Window:F":
+                    ttl = get_win_text(h).strip()
+                    if "deslocamento" in ttl.lower():
+                        found.append((h, ttl))
+        except Exception:
+            pass
+
+    win32gui.EnumWindows(cb, None)
+    if not found:
+        return res
+
+    fh, ttl = found[0]
+    res["titulo"] = ttl
+    tv_h = drv._find_visible_ctrl(fh, 1001)
+    if tv_h:
+        tv = drv.app_w32.window(handle=tv_h).wrapper_object()
+
+        def expand_collect(node):
+            txt = (node.text() or "").strip()
+            try:
+                node.expand()
+                safe_sleep(0.04)
+            except Exception:
+                pass
+            return {"text": txt, "children": [expand_collect(ch) for ch in node.children()]}
+
+        rn = tv.tree_root()
+        while rn is not None:
+            tree = expand_collect(rn)
+            low = tree["text"].lower()
+            if "flechas excessivas" in low:
+                for vn in tree["children"]:
+                    det = [c["text"] for c in vn["children"]]
+                    res["flechas_excessivas"].append({"viga": vn["text"], "detalhes": det})
+            elif "erro" in low:
+                for vn in tree["children"]:
+                    det = [c["text"] for c in vn["children"]]
+                    res["vigas_com_erros"].append({"viga": vn["text"], "detalhes": det})
+            rn = rn.next_item() if hasattr(rn, "next_item") else None
+
+    win32gui.PostMessage(fh, win32con.WM_CLOSE, 0, 0)
+    safe_sleep(0.3)
+    return res
+
+
+def extract_beam_deflections_floor(
+    drv: EberickDriver,
+    floor_name: str,
+    out_dxf: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Abre `Vigas-<floor_name>` -> aciona `Deslocamentos (Alt+X)` (`OWL_GlyphBtn id=2061`) ->
+    captura os avisos de 'Flechas excessivas' e 'Viga(s) com erro(s)' -> exporta a planta/tabela
+    de `Deslocamentos-Vigas-<floor_name>` via `GDWG` para DXF (AutoCAD 2018) e extrai TODOS os
+    vãos com deslocamentos imediatos, recalculados, diferidos, totais e variação EI (%).
+    """
+    check_abort()
+    drv.cancel_all()
+    _open_tree_element_window(drv, floor_name, "Vigas", f"Vigas-{floor_name}")
+    vw = _find_visible_child_by_class(drv.main_hwnd, "VigaWindow")
+    if not vw:
+        raise RuntimeError(f"Janela 'VigaWindow' não encontrada para '{floor_name}'.")
+
+    # Click 'Deslocamentos (Alt+X)' button (id=2061)
+    btn_desl = drv._find_visible_ctrl(vw, 2061)
+    if btn_desl:
+        if not win32gui.IsWindowEnabled(btn_desl):
+            return {
+                "pavimento": floor_name,
+                "disponivel": False,
+                "aviso": "Botão 'Deslocamentos (Alt+X)' desabilitado — execute 'analyze process' com deslocamentos do pórtico ativados.",
+                "tabela_dxf": None,
+            }
+        br = win32gui.GetWindowRect(btn_desl)
+        mouse.click(coords=((br[0] + br[2]) // 2, (br[1] + br[3]) // 2))
+    else:
+        send_keys("%x", pause=0.05)
+    safe_sleep(0.9)
+
+    # Check if Eberick showed a modal warning instead of opening Deslocamentos (e.g. displacements not processed!)
+    for dh, dt, _ in drv.list_dialogs():
+        sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
+        txts = [c.get("text") for c in sc.get("controls", []) if c.get("text") and c.get("class") == "Static"]
+        drv.close_dialog(dh)
+        if txts:
+            return {
+                "pavimento": floor_name,
+                "disponivel": False,
+                "aviso": " ".join(txts),
+                "tabela_dxf": None,
+            }
+
+    # Read & close floating 'Deslocamentos - ...' OWL_Window:F
+    floating_tree = _read_floating_deslocamentos_tree(drv)
+
+    # Activate 'Deslocamentos-Vigas-<floor_name>' MDI tab
+    want = f"deslocamentos-vigas-{floor_name.strip().lower()}"
+    desl_tab = None
+    for title, tab in drv.list_croqui_tabs():
+        if want in title.strip().lower():
+            r = tab.rectangle()
+            mouse.click(coords=(r.mid_point().x, r.mid_point().y))
+            desl_tab = title
+            safe_sleep(0.45)
+            break
+
+    # Export to DXF via GDWG
+    cleanup_tmp = False
+    if out_dxf:
+        dxf_target = os.path.abspath(out_dxf)
+        os.makedirs(os.path.dirname(dxf_target) or ".", exist_ok=True)
+    else:
+        fd, dxf_target = tempfile.mkstemp(prefix=f"eberick_desl_{floor_name}_", suffix=".dxf")
+        os.close(fd)
+        cleanup_tmp = True
+    if os.path.exists(dxf_target):
+        os.remove(dxf_target)
+
+    drv._refresh_status_bar()
+    drv.send_command("GDWG", wait_after=0.9)
+    dlgs = drv.list_dialogs()
+    if not dlgs:
+        raise RuntimeError(f"Diálogo 'Exportar arquivo' (GDWG) não abriu em '{desl_tab or floor_name}'.")
+    dh = dlgs[0][0]
+    d_uia = drv.app_uia.window(handle=dh)
+
+    # Select DXF format in 'Tipo:' ComboBox
+    for cb in d_uia.descendants(control_type="ComboBox"):
+        if "tipo" in (cb.window_text() or "").strip().lower():
+            cr = cb.rectangle()
+            mouse.click(coords=(cr.mid_point().x, cr.mid_point().y))
+            safe_sleep(0.25)
+            for li in d_uia.descendants(control_type="ListItem"):
+                if "dxf" in (li.window_text() or "").lower():
+                    li.click_input()
+                    safe_sleep(0.2)
+                    break
+            break
+
+    ed = drv._find_visible_ctrl(dh, 1001)
+    win32gui.SendMessage(ed, win32con.WM_SETTEXT, 0, dxf_target)
+    safe_sleep(0.15)
+    btn_save = drv._find_visible_ctrl(dh, 1)
+    sr = win32gui.GetWindowRect(btn_save)
+    mouse.click(coords=((sr[0] + sr[2]) // 2, (sr[1] + sr[3]) // 2))
+    safe_sleep(0.9)
+
+    # Confirm second 'DXF' options dialog (fill Título id=101 if blank, then click OK id=1)
+    for dh2, _, _ in drv.list_dialogs():
+        ed_title = drv._find_visible_ctrl(dh2, 101)
+        if ed_title and not get_win_text(ed_title).strip():
+            win32gui.SendMessage(ed_title, win32con.WM_SETTEXT, 0, f"Deslocamentos {floor_name}")
+            safe_sleep(0.1)
+        ok2 = drv._find_visible_ctrl(dh2, 1)
+        if ok2:
+            r2 = win32gui.GetWindowRect(ok2)
+            mouse.click(coords=((r2[0] + r2[2]) // 2, (r2[1] + r2[3]) // 2))
+            safe_sleep(0.9)
+
+    parsed_dxf = parse_deflections_dxf(dxf_target)
+    if cleanup_tmp and os.path.exists(dxf_target):
+        try:
+            os.remove(dxf_target)
+        except Exception:
+            pass
+        parsed_dxf["file"] = "(temporário removido)"
+
+    return {
+        "pavimento": floor_name,
+        "tab": desl_tab,
+        "disponivel": True,
+        "avisos_flutuantes": floating_tree,
+        "tabela_dxf": parsed_dxf,
+    }
+
+
+# ==============================================================================
+# 4. EXTRATOR DE LAJES POR PAVIMENTO ('Lajes-<Pavimento>')
 # ==============================================================================
 
 def extract_slabs_floor(
@@ -708,17 +944,15 @@ def extract_slabs_floor(
     ntr = win32gui.GetWindowRect(nt)
     nty = (ntr[1] + ntr[3]) // 2
     st410 = drv._find_visible_ctrl(lw, 410)
-    row_h = 20
-    row0_y = mgr[1] + 53
 
-    # Optional ELS deflection map
     els_by_slab: Dict[str, List[Dict[str, Any]]] = {}
     if docs_dir and os.path.exists(os.path.join(docs_dir, "Diagnostico_estrutura.html")):
         try:
             diag = parse_diagnostico_html(os.path.join(docs_dir, "Diagnostico_estrutura.html"))
             for fl in diag.get("flechas_els") or []:
                 if fl.get("pavimento", "").strip().lower() == floor_name.strip().lower():
-                    els_by_slab.setdefault(fl["elemento"].strip().upper(), []).append(fl)
+                    base_el = fl["elemento"].strip().split()[0].upper()
+                    els_by_slab.setdefault(base_el, []).append(fl)
         except Exception:
             pass
 
@@ -728,19 +962,7 @@ def extract_slabs_floor(
     safe_sleep(0.22)
 
     slabs_pos = []
-    seen_pos = set()
-    for si in range(max_slabs):
-        check_abort()
-        sy = row0_y + si * row_h
-        if sy > mgr[3] - 18:
-            break
-        _, _, sname, _ = _probe_cell(lw, mgr[0] + 80, sy, expect_id=1208, dismiss_after=False)
-        if not sname or sname in seen_pos:
-            break
-        seen_pos.add(sname)
-        _dismiss_popups()
-        safe_sleep(0.05)
-
+    for _, sname, sy in _iter_grid_rows(grid, mgr[0] + 80, edit_id=1208, max_items=max_slabs):
         st_parsed = parse_laje_status_text(get_win_text(st410) if st410 else "")
         cx, _, tx, ox = _probe_cell(lw, mgr[0] + 600, sy, expect_id=40204, dismiss_after=True)
         cy, _, ty, oy = _probe_cell(lw, mgr[0] + 870, sy, expect_id=40206, dismiss_after=True)
@@ -749,6 +971,7 @@ def extract_slabs_floor(
         pos_y_arm = (st_parsed["positivos"].get("Y") or {}).get("armadura")
         entry: Dict[str, Any] = {
             "laje": sname,
+            "erro": st_parsed.get("erro"),
             "esforcos": {
                 "positivos": st_parsed["positivos"],
                 "negativos": st_parsed["negativos"],
@@ -767,31 +990,36 @@ def extract_slabs_floor(
             entry["flechas_els"] = els_by_slab[skey]
         slabs_pos.append(entry)
 
-    # --- 2) Guia Negativa (continuidades sobre vigas/apoios) ---
+    # --- 2) Guia Negativa ---
     _dismiss_popups()
     mouse.click(coords=(ntr[0] + 310, nty))
     safe_sleep(0.22)
 
     negativas = []
     seen_neg = set()
-    for ni in range(max_slabs):
+    row0_top, pitch, vis_rows = _measure_grid_rows(grid, mgr[0] + 80, edit_id=1260)
+    for ni in range(min(max_slabs, vis_rows + 15)):
         check_abort()
-        ny = row0_y + ni * row_h
-        if ny > mgr[3] - 18:
-            break
-        _, _, apoio, _ = _probe_cell(lw, mgr[0] + 80, ny, expect_id=1260, dismiss_after=False)
-        if not apoio:
+        if ni < vis_rows:
+            ny = row0_top + pitch // 2 + ni * pitch
+        else:
+            mouse.scroll(coords=(mgr[0] + 80, mgr[1] + 140), wheel_dist=-3)
+            safe_sleep(0.1)
+            ny = row0_top + pitch // 2 + (vis_rows - 1) * pitch
+        _, cid, apoio, _ = _probe_cell(lw, mgr[0] + 80, ny, expect_id=1260, dismiss_after=False)
+        if cid != 1260 or not apoio:
             break
         _dismiss_popups()
         safe_sleep(0.05)
         st_neg = parse_laje_status_text(get_win_text(st410) if st410 else "")
         cn, _, tn, on = _probe_cell(lw, mgr[0] + 800, ny, expect_id=1265, dismiss_after=True)
-        sig = (apoio, tn, st_neg["continuidade"].get("Md_kgfm_m"))
+        sig = (apoio, tn, st_neg["continuidade"].get("Md_kgfm_m"), st_neg.get("erro"))
         if sig in seen_neg and ni > 0:
             break
         seen_neg.add(sig)
         negativas.append({
             "apoio": apoio,
+            "erro": st_neg.get("erro"),
             "continuidade": st_neg["continuidade"],
             "armadura_negativa": {
                 "selecionada": tn if cn == "ComboBox" else None,
@@ -811,14 +1039,78 @@ def extract_slabs_floor(
 
 
 # ==============================================================================
-# 4. EXTRATOR DE FUNDAÇÕES (SAPATAS / BLOCOS)
+# 5. EXTRATOR DE ESCADAS POR PAVIMENTO ('Escadas-<Pavimento>')
+# ==============================================================================
+
+def extract_stairs_floor(drv: EberickDriver, floor_name: str, max_stairs: int = 40) -> Dict[str, Any]:
+    """Abre 'Escadas-<floor_name>' (`EscadaWindow`) e extrai cada escada e seus lances/patamares."""
+    tab = _open_tree_element_window(drv, floor_name, "Escadas", f"Escadas-{floor_name}")
+    ew = _find_visible_child_by_class(drv.main_hwnd, "EscadaWindow")
+    if not ew:
+        return {"tipo": "escadas", "pavimento": floor_name, "tab": tab, "count": 0, "escadas": []}
+
+    grid_l = drv._find_visible_ctrl(ew, 901)
+    grid_r = drv._find_visible_ctrl(ew, 10012)
+    st410 = drv._find_visible_ctrl(ew, 410)
+    glr = win32gui.GetWindowRect(grid_l)
+    gr = win32gui.GetWindowRect(grid_r)
+
+    stairs_out = []
+
+    def _read_right_lances():
+        lances = []
+        seen_l = set()
+        for li in range(25):
+            ly = gr[1] + 53 + li * 21
+            if ly > gr[3] - 14:
+                break
+            _, cid, lname, _ = _probe_cell(grid_r, gr[0] + 75, ly, expect_id=1101, dismiss_after=False)
+            if cid != 1101 or not lname or lname in seen_l:
+                break
+            seen_l.add(lname)
+            _dismiss_popups()
+            safe_sleep(0.05)
+            st_raw = get_win_text(st410).strip() if st410 else ""
+            st_p = parse_laje_status_text(st_raw)
+            lances.append({
+                "elemento": lname,
+                "erro": st_p.get("erro"),
+                "esforcos": {
+                    "positivos": st_p["positivos"],
+                    "negativos": st_p["negativos"],
+                },
+                "situacao_raw": st_raw,
+            })
+        return lances
+
+    for _, ename, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=40338, max_items=max_stairs):
+        stairs_out.append({"escada": ename, "lances": _read_right_lances()})
+
+    # Fallback when left stair list does not spawn inline Edit (e.g. single stair 'E1' already selected)
+    if not stairs_out:
+        lances = _read_right_lances()
+        if lances:
+            stairs_out.append({"escada": "E1", "lances": lances})
+
+    _dismiss_popups()
+    return {
+        "tipo": "escadas",
+        "pavimento": floor_name,
+        "tab": tab,
+        "count": len(stairs_out),
+        "escadas": stairs_out,
+    }
+
+
+# ==============================================================================
+# 6. EXTRATOR DE FUNDAÇÕES (SAPATAS / BLOCOS)
 # ==============================================================================
 
 def extract_foundations_floor(
     drv: EberickDriver,
     floor_name: str,
     kind: str = "Sapatas",
-    max_items: int = 80,
+    max_items: int = 120,
     docs_dir: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Extrai situação estruturada, carga, armaduras e erros (`Static id=2011`) de Sapatas ou Blocos."""
@@ -833,29 +1125,14 @@ def extract_foundations_floor(
     grid = drv._find_visible_ctrl(fw, 10101) or _find_visible_child_by_class(fw, "TGrid16")
     st2011 = drv._find_visible_ctrl(fw, 2011)
     gr = win32gui.GetWindowRect(grid)
-    row_h = 20
-    row0_y = gr[1] + 53
 
     cargas_map = {}
     if docs_dir and os.path.exists(os.path.join(docs_dir, "Projeto_CargasFundacao.html")):
         for row in parse_cargas_fundacao_html(os.path.join(docs_dir, "Projeto_CargasFundacao.html")):
             cargas_map[row["elemento"].upper()] = row
 
-    _dismiss_popups()
     items = []
-    seen = set()
-    for idx in range(max_items):
-        check_abort()
-        ry = row0_y + idx * row_h
-        if ry > gr[3] - 18:
-            break
-        _, _, ename, _ = _probe_cell(fw, gr[0] + 95, ry, expect_id=edit_id, dismiss_after=False)
-        if not ename or ename in seen:
-            break
-        seen.add(ename)
-        _dismiss_popups()
-        safe_sleep(0.05)
-
+    for _, ename, _ in _iter_grid_rows(grid, gr[0] + 95, edit_id=edit_id, max_items=max_items):
         raw_st = get_win_text(st2011).strip() if st2011 else ""
         parsed = parse_foundation_status_text(raw_st)
         entry: Dict[str, Any] = {
@@ -875,7 +1152,7 @@ def extract_foundations_floor(
 
 
 # ==============================================================================
-# 5. ORQUESTRADOR COMPLETO + RELATÓRIO DETALHADO EM MARKDOWN
+# 7. ORQUESTRADOR COMPLETO + RELATÓRIO DETALHADO EM MARKDOWN
 # ==============================================================================
 
 def extract_all_elements(
@@ -883,12 +1160,14 @@ def extract_all_elements(
     floors: Optional[List[str]] = None,
     types: Optional[List[str]] = None,
     project_dir: Optional[str] = None,
+    include_deflections: bool = False,
 ) -> Dict[str, Any]:
     """
-    Extrai em lote todos os elementos solicitados (`pilares`, `vigas`, `lajes`, `sapatas`, `blocos`)
-    nos pavimentos informados (ou em todos os pavimentos detectados na árvore Edificação).
+    Extrai em lote todos os elementos solicitados (`pilares`, `vigas`, `lajes`, `escadas`,
+    `sapatas`, `blocos`) e, opcionalmente, a tabela completa de deslocamentos de vigas via
+    `Deslocamentos (Alt+X)` + `GDWG` (`include_deflections=True`).
     """
-    wanted = [t.strip().lower() for t in (types or ["pilares", "vigas", "lajes", "sapatas", "blocos"])]
+    wanted = [t.strip().lower() for t in (types or ["pilares", "vigas", "lajes", "escadas", "sapatas", "blocos"])]
     docs_dir = find_project_docs_dir(project_dir) if project_dir else None
 
     if not floors:
@@ -900,7 +1179,9 @@ def extract_all_elements(
         "docs_dir": docs_dir,
         "pilares": None,
         "vigas": [],
+        "deslocamentos_vigas": [],
         "lajes": [],
+        "escadas": [],
         "fundacoes": [],
         "warnings": [],
     }
@@ -917,11 +1198,24 @@ def extract_all_elements(
                 out["vigas"].append(extract_beams_floor(drv, fl, docs_dir=docs_dir))
             except Exception as e:
                 out["warnings"].append(f"Vigas ({fl}): {e}")
+        if include_deflections or "deslocamentos" in wanted:
+            try:
+                out["deslocamentos_vigas"].append(extract_beam_deflections_floor(drv, fl))
+            except Exception as e:
+                out["warnings"].append(f"Deslocamentos-Vigas ({fl}): {e}")
         if "lajes" in wanted:
             try:
                 out["lajes"].append(extract_slabs_floor(drv, fl, docs_dir=docs_dir))
+            except Exception:
+                pass  # Pavimentos sem laje (ex: Baldrame/Cobertura)
+        if "escadas" in wanted:
+            try:
+                res_e = extract_stairs_floor(drv, fl)
+                if res_e.get("count", 0) > 0:
+                    out["escadas"].append(res_e)
             except Exception as e:
-                out["warnings"].append(f"Lajes ({fl}): {e}")
+                if "não encontrado na árvore" not in str(e).lower():
+                    out["warnings"].append(f"Escadas ({fl}): {e}")
         if "sapatas" in wanted:
             try:
                 res = extract_foundations_floor(drv, fl, "Sapatas", docs_dir=docs_dir)
@@ -941,7 +1235,7 @@ def extract_all_elements(
 
 
 def render_detailed_elements_md(data: Dict[str, Any]) -> str:
-    """Renderiza em Markdown claro os esforços, taxas de aço, nº barras e bitolas permitidas."""
+    """Renderiza em Markdown claro os esforços, taxas de aço, nº barras, bitolas permitidas e deslocamentos."""
     proj = data.get("project") or "Projeto Eberick"
     md = [f"# Relatório Detalhado de Elementos Dimensionados — {proj}\n"]
 
@@ -955,7 +1249,12 @@ def render_detailed_elements_md(data: Dict[str, Any]) -> str:
                 bar_or_err = f"**{l['erro']}**" if l.get("erro") else (l.get("barras") or "-")
                 b_opts = ", ".join(l["armadura_B"]["permitidas"]) or "-"
                 h_opts = ", ".join(l["armadura_H"]["permitidas"]) or "-"
-                opts_str = f"B: [{b_opts}] ; H: [{h_opts}]" if (b_opts != "-" or h_opts != "-") else "-"
+                if b_opts != "-" and h_opts != "-":
+                    opts_str = f"B: [{b_opts}] ; H: [{h_opts}]"
+                elif b_opts != "-":
+                    opts_str = f"[{b_opts}]"
+                else:
+                    opts_str = "-"
                 md.append(
                     f"| `{p['pilar']}` | `{l['lance']}` | {l.get('Fd_tf') if l.get('Fd_tf') is not None else '-'} | "
                     f"{l.get('esbeltez') if l.get('esbeltez') is not None else '-'} | {bar_or_err} | "
@@ -995,7 +1294,7 @@ def render_detailed_elements_md(data: Dict[str, Any]) -> str:
                     e_opts = ", ".join(c["estribo"]["permitidas"]) or "-"
                     ram = c["ramos"]["selecionada"] or "-"
                     r_opts = ", ".join(c["ramos"]["permitidas"]) or "-"
-                    md.append(f"  - Trecho {c['trecho_idx']}: **`{e_sel}`** ({ram} ramos; opções ramos: `{r_opts}`) *(permitidas: `{e_opts}`)*")
+                    md.append(f"  - Trecho {c['trecho_idx']}: **`{e_sel}`** ({ram} ramos; opções: `{r_opts}`) *(permitidas: `{e_opts}`)*")
             calc = v.get("esforcos_calculo_html")
             if calc:
                 for cv in calc.get("vaos") or []:
@@ -1014,6 +1313,33 @@ def render_detailed_elements_md(data: Dict[str, Any]) -> str:
                     md.append(
                         f"  - **Alerta ELS-DEF ({fl['categoria']}):** flecha `{fl['flecha_cm']} cm` (`{fl['relacao']}`, limite `{fl['limite']}`)"
                     )
+
+    for dblk in data.get("deslocamentos_vigas") or []:
+        md.append(f"\n## 2B. Deslocamentos de Vigas (Alt+X / GDWG) — {dblk['pavimento']}")
+        if not dblk.get("disponivel"):
+            md.append(f"> {dblk.get('aviso')}")
+            continue
+        av = dblk.get("avisos_flutuantes") or {}
+        if av.get("flechas_excessivas"):
+            md.append("- **Flechas excessivas sinalizadas pelo Eberick:**")
+            for fe in av["flechas_excessivas"]:
+                md.append(f"  - **`{fe['viga']}`:** " + " ; ".join(fe["detalhes"]))
+        if av.get("vigas_com_erros"):
+            md.append("- **Vigas com erros (ELU):**")
+            for ve in av["vigas_com_erros"]:
+                md.append(f"  - **`{ve['viga']}`:** " + " ; ".join(ve["detalhes"]))
+        tbl = dblk.get("tabela_dxf") or {}
+        if tbl.get("linhas"):
+            md.append(f"\n### Tabela Completa — {tbl.get('efeito') or ''} ({tbl.get('combinacao') or 'Envoltória'})")
+            md.append("| Viga | Vão | Imediato (cm) | Recalc. (cm) | Diferido (cm) | Total (cm) | Var. EI (%) | Situação |")
+            md.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |")
+            for r in tbl["linhas"]:
+                st = "**EXCESSIVA**" if r["excessivo"] else "OK"
+                tot = f"**{r['total_cm']}**" if r["excessivo"] else f"{r['total_cm']}"
+                md.append(
+                    f"| `{r['viga']}` | {r['vao']} | {r['imediato_cm']} | {r['imediato_recalculado_cm']} | "
+                    f"{r['diferido_cm']} | {tot} | {r['variacao_EI_imediato_pct']} | {st} |"
+                )
 
     for lblk in data.get("lajes") or []:
         if not lblk.get("lajes") and not lblk.get("negativas"):
@@ -1036,20 +1362,31 @@ def render_detailed_elements_md(data: Dict[str, Any]) -> str:
                 )
         if lblk.get("negativas"):
             md.append("\n### Armaduras Negativas (Continuidades)")
-            md.append("| Apoio | Md / Md,yn (kgf·m/m) | As,calc (cm²/m) | Arm. Negativa (permitidas) |")
+            md.append("| Apoio | Md / Md,yn (kgf·m/m) | As,calc (cm²/m) | Arm. Negativa (permitidas) / Erro |")
             md.append("| :--- | :--- | ---: | :--- |")
             for n in lblk["negativas"]:
                 ct = n.get("continuidade") or {}
                 an_opts = ", ".join(n["armadura_negativa"]["permitidas"]) or "-"
+                res_txt = f"**{n['erro']}**" if n.get("erro") else f"`{n['armadura_negativa']['selecionada'] or '-'}` [{an_opts}]"
                 md.append(
                     f"| `{n['apoio']}` | {ct.get('Md_kgfm_m','-')} / {ct.get('Md_yn_kgfm_m','-')} | "
-                    f"{ct.get('As_calc_cm2_m','-')} | "
-                    f"`{n['armadura_negativa']['selecionada'] or '-'}` [{an_opts}] |"
+                    f"{ct.get('As_calc_cm2_m','-')} | {res_txt} |"
                 )
+
+    for eblk in data.get("escadas") or []:
+        if eblk.get("escadas"):
+            md.append(f"\n## 4. Escadas — {eblk['pavimento']}")
+            for esc in eblk["escadas"]:
+                md.append(f"### Escada `{esc['escada']}`")
+                for ln in esc["lances"]:
+                    if ln.get("erro"):
+                        md.append(f"- **`{ln['elemento']}`:** **{ln['erro']}**")
+                    else:
+                        md.append(f"- **`{ln['elemento']}`:** " + " ".join((ln.get("situacao_raw") or "").splitlines()))
 
     for fblk in data.get("fundacoes") or []:
         if fblk.get("elementos"):
-            md.append(f"\n## 4. Fundações ({fblk['tipo'].title()}) — {fblk['pavimento']}")
+            md.append(f"\n## 5. Fundações ({fblk['tipo'].title()}) — {fblk['pavimento']}")
             for el in fblk["elementos"]:
                 if el.get("erro"):
                     md.append(f"- **`{el['elemento']}`:** **{el['erro']}**")
@@ -1060,5 +1397,10 @@ def render_detailed_elements_md(data: Dict[str, Any]) -> str:
                         + (f" ({el['estacas']})" if el.get("estacas") else "")
                         + (f" — {arm_txt}" if arm_txt else "")
                     )
+
+    if data.get("warnings"):
+        md.append("\n## Avisos da Extração")
+        for w in data["warnings"]:
+            md.append(f"- {w}")
 
     return "\n".join(md) + "\n"

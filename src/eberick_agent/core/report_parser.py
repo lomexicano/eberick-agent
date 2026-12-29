@@ -17,7 +17,7 @@ import html
 import os
 import re
 from html.parser import HTMLParser
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 class _HTMLTableExtractor(HTMLParser):
@@ -464,20 +464,117 @@ def parse_cargas_fundacao_html(html_path: str) -> List[Dict[str, Any]]:
 
 
 def find_project_docs_dir(project_dir_or_prj: str) -> Optional[str]:
-    """Resolve `<pasta do projeto>/Arquivos do projeto/Documentos/Eberick` a partir do .prj ou pasta."""
+    """Resolve a pasta de relatórios HTML do Eberick:
+      - Projetos de Edificação: `<pasta>/Arquivos do projeto/Documentos/Eberick`
+      - Projetos `.prj` avulsos: `<pasta>/Memória` (ou `Memoria`)
+    """
     p = os.path.abspath(project_dir_or_prj)
     if os.path.isfile(p):
         p = os.path.dirname(p)
     cands = [
         p,
         os.path.join(p, "Arquivos do projeto", "Documentos", "Eberick"),
+        os.path.join(p, "Memória"),
+        os.path.join(p, "Memoria"),
         os.path.join(os.path.dirname(p), "Arquivos do projeto", "Documentos", "Eberick"),
+        os.path.join(os.path.dirname(p), "Memória"),
         os.path.join(p, "Documentos", "Eberick"),
     ]
     for c in cands:
         if os.path.isdir(c) and any(fn.lower().endswith(".html") for fn in os.listdir(c)):
             return c
     return None
+
+
+def parse_deflections_dxf(dxf_path: str) -> Dict[str, Any]:
+    """
+    Extrai a tabela completa de deslocamentos de vigas exportada via `GDWG` a partir
+    da janela `Deslocamentos-Vigas-<Pavimento>` (`Alt+X` na janela de Vigas).
+
+    Retorna por vão de cada viga:
+      - viga, vao, imediato_cm, imediato_recalculado_cm, diferido_cm, total_cm,
+        variacao_EI_imediato_pct e `excessivo` (True quando o texto do Total está
+        destacado no layer de alerta `'DI-Setas'`).
+    """
+    import ezdxf
+
+    abs_p = os.path.abspath(dxf_path)
+    if not os.path.exists(abs_p):
+        raise FileNotFoundError(f"Arquivo DXF não encontrado: {abs_p}")
+
+    doc = ezdxf.readfile(abs_p)
+    msp = doc.modelspace()
+    texts = []
+    for e in msp.query("TEXT MTEXT"):
+        pt = e.dxf.insert
+        txt = e.dxf.text.strip() if e.dxftype() == "TEXT" else e.plain_text().strip()
+        if txt:
+            texts.append((float(pt.x), float(pt.y), txt, e.dxf.layer))
+
+    hdr_hits = [t for t in texts if t[2] == "Viga"]
+    if not hdr_hits:
+        return {"file": abs_p, "efeito": None, "combinacao": None, "count": 0, "excessivos_count": 0, "linhas": []}
+
+    viga_x, viga_y = hdr_hits[0][0], hdr_hits[0][1]
+    tbl_texts = [t for t in texts if t[0] >= viga_x - 0.6]
+
+    # Cluster into horizontal rows (table row spacing in Eberick DXF is ~0.38 m)
+    rows: List[Tuple[float, List[Tuple[float, float, str, str]]]] = []
+    for item in sorted(tbl_texts, key=lambda t: (-t[1], t[0])):
+        if not rows or abs(item[1] - rows[-1][0]) > 0.18:
+            rows.append((item[1], [item]))
+        else:
+            rows[-1][1].append(item)
+
+    efeito = None
+    combinacao = None
+    linhas: List[Dict[str, Any]] = []
+    cur_viga = ""
+
+    for y, cols in rows:
+        cols.sort(key=lambda c: c[0])
+        txts = [c[2] for c in cols]
+        if y > viga_y + 0.1:
+            joined = " ".join(txts)
+            if "deslocamentos" in joined.lower():
+                combinacao = txts[0]
+            elif not efeito and joined:
+                efeito = joined
+            continue
+        if y >= viga_y - 0.45:
+            continue  # header lines
+
+        # Data row: either 7 cols [Viga, Vão, Imed, Recalc, Dif, Total, VarEI]
+        # or 6 cols (continuation span of cur_viga) [Vão, Imed, Recalc, Dif, Total, VarEI]
+        if len(cols) >= 7 and re.match(r"^V[A-Z]?\d+", cols[0][2], re.I):
+            cur_viga = cols[0][2]
+            data_cols = cols[1:7]
+        elif len(cols) >= 6 and cur_viga and cols[0][2].isdigit():
+            data_cols = cols[0:6]
+        else:
+            continue
+
+        total_layer = data_cols[4][3]
+        excessivo = (total_layer.lower() != "di-textos")
+        linhas.append({
+            "viga": cur_viga,
+            "vao": int(data_cols[0][2]) if data_cols[0][2].isdigit() else data_cols[0][2],
+            "imediato_cm": _to_float(data_cols[1][2]),
+            "imediato_recalculado_cm": _to_float(data_cols[2][2]),
+            "diferido_cm": _to_float(data_cols[3][2]),
+            "total_cm": _to_float(data_cols[4][2]),
+            "variacao_EI_imediato_pct": _to_float(data_cols[5][2]),
+            "excessivo": excessivo,
+        })
+
+    return {
+        "file": abs_p,
+        "efeito": efeito,
+        "combinacao": combinacao,
+        "count": len(linhas),
+        "excessivos_count": sum(1 for x in linhas if x["excessivo"]),
+        "linhas": linhas,
+    }
 
 
 def render_executive_report_md(
@@ -509,6 +606,16 @@ def render_executive_report_md(
         gz = (diag.get("estabilidade_global") or {}).get("gama_z")
         if gz is not None:
             md.append(f"- **Estabilidade global (Gama-Z):** `{gz}`")
+
+        # Prerequisite checks: warn clearly if ELS deflections or sizing were NOT enabled in Processar
+        eg = diag.get("estabilidade_global") or {}
+        if eg.get("flechas_portico_verificadas") is False:
+            md.append("> **Aviso de pré-requisito:** os deslocamentos do pórtico (flechas de vigas) **não foram processados** na última análise. Execute `eberick-cli analyze process --preset completo --apply` (ou `--preset els --apply`) para habilitá-los.")
+        if eg.get("flechas_lajes_verificadas") is False:
+            md.append("> **Aviso de pré-requisito:** os deslocamentos das lajes **não foram processados** na última análise. Habilite `Determinação dos deslocamentos das lajes` em `Processar`.")
+        if not diag.get("dimensionamento"):
+            md.append("> **Aviso de pré-requisito:** o dimensionamento de elementos não consta no diagnóstico. Execute `eberick-cli analyze process --preset elu --apply` (ou `--preset completo --apply`) para dimensionar armaduras.")
+
         if diag.get("avisos_diagnostico"):
             md.append("\n### Avisos gerais")
             for a in diag["avisos_diagnostico"]:

@@ -515,10 +515,12 @@ def eberick_config_get(grupo: str, item: str, tab: Optional[str] = None, all_tab
 
 @mcp.tool()
 def eberick_analyze_process(
-    analise_estatica: bool = True,
-    dimensionar: bool = True,
-    flechas_portico: bool = True,
-    flechas_lajes: bool = True,
+    preset: str = "completo",
+    analise_estatica: Optional[bool] = None,
+    dimensionar: Optional[bool] = None,
+    verificar_redistribuicao: Optional[bool] = None,
+    flechas_portico: Optional[bool] = None,
+    flechas_lajes: Optional[bool] = None,
     rigidez_fissurada: bool = True,
     dinamica_portico: bool = False,
     dinamica_lajes: bool = False,
@@ -526,20 +528,32 @@ def eberick_analyze_process(
     apply: bool = False,
 ) -> Dict[str, Any]:
     """Configura e dispara 'Estrutura -> Análise -> Processar' ('Análise da estrutura'), aguarda
-    conclusão e lê o resumo de 'Análise Estática Linear' (cargas, Gama-Z, P-Delta, avisos).
+    conclusão e lê o resumo de 'Análise Estática Linear'.
+    Suporta presets rápidos para projetos grandes: 'portico' (só estática), 'elu' (+dimensionar),
+    'els' (+flechas), 'completo' (tudo). Flags explícitas sobrescrevem o preset.
     Dry-run por padrão; passe apply=True para processar."""
-    return _drv().process_structure(
-        analise_estatica=analise_estatica,
-        dimensionar=dimensionar,
-        flechas_portico=flechas_portico,
+    p = (preset or "completo").lower()
+    defaults = {
+        "portico": (True, False, False, False, False),
+        "elu": (True, True, False, False, False),
+        "els": (True, False, False, True, True),
+        "completo": (True, True, True, True, True),
+    }.get(p, (True, True, True, True, True))
+    res = _drv().process_structure(
+        analise_estatica=defaults[0] if analise_estatica is None else analise_estatica,
+        dimensionar=defaults[1] if dimensionar is None else dimensionar,
+        verificar_redistribuicao=defaults[2] if verificar_redistribuicao is None else verificar_redistribuicao,
+        flechas_portico=defaults[3] if flechas_portico is None else flechas_portico,
         flechas_portico_fissurada=rigidez_fissurada,
-        flechas_lajes=flechas_lajes,
+        flechas_lajes=defaults[4] if flechas_lajes is None else flechas_lajes,
         flechas_lajes_fissurada=rigidez_fissurada,
         dinamica_portico=dinamica_portico,
         dinamica_lajes=dinamica_lajes,
         generate_diagnostico=generate_diagnostico,
         apply=apply,
     )
+    res["preset"] = p
+    return res
 
 
 @mcp.tool()
@@ -607,15 +621,18 @@ def eberick_analyze_elements(
     floors: Optional[List[str]] = None,
     types: Optional[List[str]] = None,
     project_dir: Optional[str] = None,
+    include_deflections: bool = False,
     out_md: Optional[str] = None,
     out_json: Optional[str] = None,
 ) -> Dict[str, Any]:
     """[Eberick] Extrai detalhadamente esforços, taxas de armadura, nº de barras, erros e TODAS
-    as bitolas permitidas pelo Eberick por elemento dimensionado:
+    as bitolas permitidas pelo Eberick por elemento dimensionado (suporta rolagem >13 itens):
       - Pilares em prumada (Fd, esbeltez, barras, taxa %, As, Mrd/Msd, bitolas B/H/estribo)
-      - Vigas (Nó negativas, Vão positivas + porta-estribo, Cisalhamento estribos/ramos + HTML Md/Vd/taxa/fissura + ELS)
-      - Lajes (Positiva X+/Y+ com Mdx/Mdy/As_calc e Negativa por continuidade)
-      - Fundações (Sapatas e Blocos com F, estacas, armaduras e erros)."""
+      - Vigas (Nó negativas, Vão positivas + porta-estribo, Cisalhamento estribos/ramos + HTML + ELS)
+      - Lajes (Positiva X+/Y+ e Negativa por continuidade)
+      - Escadas (por escada e lance/patamar)
+      - Fundações (Sapatas e Blocos com F, estacas, armaduras e erros)
+      - Opcionalmente inclui deslocamentos completos via Alt+X + GDWG (include_deflections=True)."""
     import json as _json
     from eberick_agent.core.element_extractor import (
         extract_all_elements,
@@ -626,7 +643,51 @@ def eberick_analyze_elements(
         floors=floors,
         types=types,
         project_dir=project_dir,
+        include_deflections=include_deflections,
     )
+    md_text = render_detailed_elements_md(out)
+    if out_md:
+        mp = os.path.abspath(out_md)
+        os.makedirs(os.path.dirname(mp) or ".", exist_ok=True)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        out["saved_md"] = mp
+    if out_json:
+        jp = os.path.abspath(out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            _json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp
+    out["markdown_report"] = md_text
+    return out
+
+
+@mcp.tool()
+def eberick_analyze_deflections(
+    floors: Optional[List[str]] = None,
+    out_dxf_dir: Optional[str] = None,
+    out_md: Optional[str] = None,
+    out_json: Optional[str] = None,
+) -> Dict[str, Any]:
+    """[Eberick] Abre 'Deslocamentos (Alt+X)' em cada pavimento, lê os avisos flutuantes de
+    'Flechas excessivas' e 'Viga(s) com erro(s)', exporta a planta/tabela via 'GDWG' para DXF
+    e retorna a tabela completa de flechas (Imediata, Recalculada, Diferida, Total, Var. EI % e flag excessivo)."""
+    import json as _json
+    from eberick_agent.core.element_extractor import (
+        extract_beam_deflections_floor,
+        render_detailed_elements_md,
+    )
+    drv = _drv()
+    fl_list = floors or [p["nome"] for p in drv.list_floors().get("pavimentos", [])]
+    blocks = []
+    for fl in fl_list:
+        out_dxf = None
+        if out_dxf_dir:
+            os.makedirs(os.path.abspath(out_dxf_dir), exist_ok=True)
+            safe_fl = "".join(c if c.isalnum() or c in "-_" else "_" for c in fl)
+            out_dxf = os.path.join(os.path.abspath(out_dxf_dir), f"deslocamentos_{safe_fl}.dxf")
+        blocks.append(extract_beam_deflections_floor(drv, fl, out_dxf=out_dxf))
+    out = {"project": drv.get_project_name(), "floors": fl_list, "deslocamentos_vigas": blocks}
     md_text = render_detailed_elements_md(out)
     if out_md:
         mp = os.path.abspath(out_md)

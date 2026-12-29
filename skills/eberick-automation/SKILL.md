@@ -45,7 +45,7 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli ifc link|list|align|cut-plane|options|export`
   - `eberick-cli desenho open|import-dxf|origin|from-ifc`
   - `eberick-cli stair launch|landing`
-  - `eberick-cli analyze process|errors|report|elements`
+  - `eberick-cli analyze process --preset portico|elu|els|completo|errors|report|deflections|elements`
   - `eberick-cli config get|set` / `cmd <comando_cad>` / `dialog inspect|fill|cancel`
 
 ## Requisitos e Segurança

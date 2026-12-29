@@ -3603,36 +3603,61 @@ class EberickDriver:
             None,
         )
         errors_list = []
-        raw_tree = []
+        seen_sigs = set()
         if tvs:
             tv = self.app_w32.window(handle=tvs[0]).wrapper_object()
 
             def expand_all(node, depth=0):
                 txt = (node.text() or "").strip()
-                raw_tree.append({"depth": depth, "text": txt})
                 try:
                     node.expand()
-                    safe_sleep(0.05)
+                    safe_sleep(0.04)
                 except Exception:
                     pass
-                kids = []
-                for ch in node.children():
-                    kids.append(expand_all(ch, depth + 1))
+                kids = [expand_all(ch, depth + 1) for ch in node.children()]
                 return {"text": txt, "children": kids}
+
+            def collect_errors(node_dict, ancestors):
+                txt = node_dict["text"]
+                kids = node_dict["children"]
+                # Match main error lines ("Erro Dxx - ..." or "Aviso ...")
+                if txt.lower().startswith("erro ") or (not kids and len(ancestors) >= 2):
+                    # Determine pavimento / categoria / elemento from ancestors
+                    # Possible chains:
+                    #   [Pavimento, Categoria, Elemento] (e.g. ["Laje 1", "Viga(s)", "V7"])
+                    #   [Categoria, Elemento]            (e.g. ["Viga(s)", "V7"])
+                    #   [Pavimento, Elemento]            (e.g. ["Baldrame", "SS1"])
+                    if len(ancestors) >= 3:
+                        pav, cat, elem = ancestors[0], ancestors[1], ancestors[-1]
+                    elif len(ancestors) == 2:
+                        a0 = ancestors[0]
+                        if a0.endswith("(s)") or a0.lower() in ("vigas", "pilares", "lajes", "escadas", "sapatas", "blocos", "continuidades"):
+                            pav, cat, elem = "", a0, ancestors[1]
+                        else:
+                            pav, cat, elem = a0, "", ancestors[1]
+                    elif len(ancestors) == 1:
+                        pav, cat, elem = "", "", ancestors[0]
+                    else:
+                        pav, cat, elem = "", "", ""
+                    detalhes = [k["text"] for k in kids]
+                    sig = (pav, cat, elem, txt, tuple(detalhes))
+                    if sig not in seen_sigs:
+                        seen_sigs.add(sig)
+                        errors_list.append({
+                            "pavimento": pav or cat or "-",
+                            "categoria": cat or None,
+                            "elemento": elem,
+                            "erro": txt,
+                            "detalhes": detalhes,
+                        })
+                    return
+                for ch in kids:
+                    collect_errors(ch, ancestors + [txt])
 
             rn = tv.tree_root()
             while rn is not None:
-                floor_obj = expand_all(rn, 0)
-                fl_name = floor_obj["text"]
-                for el_node in floor_obj["children"]:
-                    el_name = el_node["text"]
-                    for err_node in el_node["children"]:
-                        errors_list.append({
-                            "pavimento": fl_name,
-                            "elemento": el_name,
-                            "erro": err_node["text"],
-                            "detalhes": [d["text"] for d in err_node["children"]],
-                        })
+                tree_obj = expand_all(rn, 0)
+                collect_errors(tree_obj, [])
                 rn = rn.next_item() if hasattr(rn, "next_item") else None
 
         if close_after:
@@ -3644,6 +3669,27 @@ class EberickDriver:
             "total_elements_with_errors": len(errors_list),
             "errors": errors_list,
         }
+
+    def close_floating_owl_windows(self):
+        """Fecha janelas flutuantes OWL_Window:F (ex: 'Deslocamentos - ...', 'Dimensionamento dos elementos')
+        que podem sobrepor as grades esquerda/superior das janelas MDI."""
+        closed = []
+
+        def cb(h, _):
+            try:
+                if win32gui.IsWindowVisible(h):
+                    _, p = win32process.GetWindowThreadProcessId(h)
+                    if p == self.pid and win32gui.GetClassName(h) == "OWL_Window:F":
+                        ttl = get_win_text(h).strip()
+                        win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+                        closed.append(ttl)
+            except Exception:
+                pass
+
+        win32gui.EnumWindows(cb, None)
+        if closed:
+            safe_sleep(0.3)
+        return closed
 
     def generate_eberick_report(self, report_kind="diagnostico", analysis_item=None, wait_s=3.5):
         """
