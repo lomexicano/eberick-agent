@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "eberick": {
+      "command": "eberick-mcp",
+      "args": []
+    }
+  }
+}
+

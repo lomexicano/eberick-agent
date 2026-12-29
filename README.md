@@ -1,0 +1,128 @@
+# AltoQi Eberick Agent (`eberick-agent`)
+
+> **CLI + Servidor MCP + Analisador IFC + Skills de Engenharia `.crq`** para automatizar o lançamento e a operação do **AltoQi Eberick** com agentes de IA (Google Antigravity, Claude Code, Cursor, Windsurf, VS Code ou terminal puro).
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-green.svg)](https://www.python.org/)
+[![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](#requisitos)
+
+> *Projeto independente e open-source da comunidade de engenharia estrutural. Não é afiliado nem endossado pela AltoQi.*
+
+---
+
+## O que este projeto faz
+
+1. **Extração inteligente de arquivos `.ifc` (Offline via IfcOpenShell + ezdxf):**
+   - Lê níveis de pavimentos (`m` e `cm`), pés-direitos e contagem de elementos (`ifc storeys`, `ifc inspect`).
+   - Extrai paredes (eixos, contornos 2D, espessuras, alturas, camadas de material, cargas lineares estimadas e aberturas de portas/janelas), lajes (contornos + furos + espessuras), vigas, pilares, escadas e ambientes (`ifc elements`).
+   - Gera plantas baixas 2D limpas em **DXF R2007** (compatível 1:1 em `cm` com o Eberick) e prévias em **PNG** (`ifc plan`).
+2. **Automação completa do AltoQi Eberick (CLI & Servidor MCP via PyWinAuto UIA + Win32):**
+   - **Projetos e Pavimentos:** criação de nova edificação (`project new`), listagem/edição de alturas e níveis (`floors list/add/edit`), níveis intermediários (`floors intermediate`), cópia e importação/exportação de croquis (`floors import-crq/export-crq`).
+   - **BIM / IFC no Eberick:** vinculação (`ifc link`), alinhamento à estrutura já lançada em X/Y/Z e rotação por deslocamento direto ou 1/2 pontos de referência (`ifc align`), geração nativa de plantas de referência 2D com filtro de grupos em *Elementos 3D* (`ifc cut-plane`), opções e exportação (`ifc options/export`).
+   - **Janela `Desenho`:** abertura e importação de plantas DWG/DXF em escala exata 1:1 cm sob a estrutura (`desenho open/import-dxf/origin/from-ifc`).
+   - **Escadas, Comandos CAD e Configurações:** lançamento de lances e patamares por coordenadas com linhas guia automáticas (`stair launch/landing`), consulta offline a **9.764+ controles mapeados** (`schema search/show`) e leitura/edição de `Configurações` (`config get/set`).
+3. **Skills de geração `.crq` para agentes de IA:**
+   - Especificação técnica completa e roteiro autocontido (`skills/eberick-crq/SKILL.md`) para gerar croquis `.crq` importáveis (cabeçalho mínimo com 0 layers, proteção contra `Erro L24`, engastes em balanços, cargas e aberturas).
+   - Exemplo sintético completo em `examples/exemplo_completo_sintetico.crq` contendo pilar de fundação, bloco, sapata, pilares comuns, vigas com parede/janela e carga extra, barras de bordo livre, laje maciça, treliçada 1D, pré-moldada e laje em balanço engastada.
+
+---
+
+## Fluxo de Trabalho Ideal (IFC → CRQ → Eberick)
+
+```text
+[1] Inicializar edificação + vincular IFC + extrair níveis e plantas dos pavimentos
+       │  eberick-cli ifc storeys modelo.ifc
+       │  eberick-cli project new "Minha Obra" --floor ... --apply
+       │  eberick-cli ifc link modelo.ifc  (+ ifc align se estrutura pré-existente)
+       │  eberick-cli ifc cut-plane --group Parede --group Laje --group Porta --group Janela --apply
+       ▼
+[2] Definir subníveis (ex.: patamares intermediários de escadas)
+       │  eberick-cli floors intermediate "Laje 1" --height 150 --apply
+       ▼
+[3] Gerar os croquis .crq para todos os níveis e subníveis a partir do IFC
+       │  (usando a skill eberick-crq + dados geométricos de `ifc elements`)
+       ▼
+[4] Importar cada .crq em seu pavimento/subnível e lançar elementos inclinados (escadas)
+       │  eberick-cli floors import-crq "Térreo" terreo.crq
+       │  eberick-cli stair launch ...
+```
+
+---
+
+## Instalação Rápida
+
+### Requisitos
+- **Windows 10/11** com **Python 3.10+**
+- **AltoQi Eberick** instalado (testado na versão **2026-09 Infinity**).
+- **Atenção (UIPI do Windows):** execute o terminal/cliente MCP no mesmo nível de privilégio do Eberick (usuário normal ou ambos como Administrador).
+
+### 1. Instalar o pacote Python (`eberick-cli` e `eberick-mcp`)
+```powershell
+pip install git+https://github.com/lomexicano/eberick-agent.git
+```
+*(Ou, para desenvolvimento local: `git clone ... && cd eberick-agent && pip install -e .`)*
+
+### 2. Instalar como Plugin no Google Antigravity (MCP + Skills + Rules em 1 comando)
+```powershell
+agy plugin install https://github.com/lomexicano/eberick-agent
+```
+
+### 3. Usar o servidor MCP em outros clientes (Claude Desktop, Claude Code, Cursor, VS Code)
+Adicione ao seu arquivo de configuração MCP:
+```json
+{
+  "mcpServers": {
+    "eberick": {
+      "command": "eberick-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+---
+
+## Exemplos de Comandos CLI
+
+```powershell
+# --- OFFLINE (não precisa do Eberick aberto) ---
+eberick-cli ifc storeys "arquitetura.ifc"
+eberick-cli --json ifc elements "arquitetura.ifc" --storey "Térreo" --type walls --min-wall-thickness 7
+eberick-cli --json ifc plan "arquitetura.ifc" --storey "Térreo" --out-dxf "planta_terreo.dxf" --out-png "planta_terreo.png"
+eberick-cli crq beams "examples\exemplo_completo_sintetico.crq"
+eberick-cli schema search escada
+
+# --- ONLINE (com o Eberick aberto) ---
+eberick-cli --json status
+eberick-cli --json project new "Edificio Exemplo" --floor "Baldrame:150:1" --floor "Térreo:306:1" --floor "Cobertura:275:1" --apply
+eberick-cli --json ifc link "arquitetura.ifc"
+eberick-cli --json ifc align --from-ifc 400,100,0 --to-struct 0,0,0 --apply
+eberick-cli --json ifc cut-plane --group "Parede" --group "Laje" --group "Porta" --group "Janela" --group "Viga" --apply
+eberick-cli --json desenho import-dxf "Baldrame" "planta_terreo.dxf" --scale-mode auto --orig-scale 1:1 --orig-unit Centímetros
+eberick-cli --json floors import-crq "Baldrame" "examples\exemplo_completo_sintetico.crq"
+```
+
+### Segurança integrada
+- **Dry-run por padrão:** comandos que alteram o projeto ou configurações exigem `--apply` (`apply=True` no MCP).
+- **EmergencyStop:** pressione **`Ctrl+Shift+Q`**, **`Ctrl+C`** ou mova o cursor para o canto superior esquerdo **`(0, 0)`** para abortar instantaneamente qualquer automação.
+
+---
+
+## Roadmap / TO-DO (Próximas Etapas)
+
+- [ ] **Motor de pré-dimensionamento e otimização geométrica (pré-CRQ):** heurísticas inteligentes para escolher seções iniciais de vigas, pilares e lajes a partir da geometria/vãos do IFC ou plantas em DXF, buscando economia e facilidade executiva.
+- [ ] **Processamento estrutural automatizado:** disparo e monitoramento de `Análise → Processar`.
+- [ ] **Extração de esforços, avisos e erros (ELU e ELS):** leitura automatizada dos resultados de dimensionamento, flechas (e relações com o ELS), taxa de aço e elementos que não passaram.
+- [ ] **Otimização iterativa de armaduras e seções:** ajuste guiado de seções/vinculações a partir dos erros encontrados.
+- [ ] **Relatório executivo automatizado:** geração de relatório claro e objetivo (Markdown/HTML) com diagnóstico estrutural, pendências, resumo quantitativo e gráficos intuitivos para o projetista.
+- [ ] **Geração de pranchas executivas:** automação completa da geração de pranchas executivas em DXF com formatação completa, incluindo carimbo, legendas, escalas, cotas, numeração de pavimentos, detalhes de pilares, vigas e lajes.
+- [ ] **Conferência de incompatibilidades**: Comparar as plantas do Eberick com as plantas do IFC e verificar se há diferenças, elementos estruturais visíveis, e relatar ao projetista.
+- [ ] **Conferência de pranchas**: verificar se todos os elementos das pranchas de formas estão detalhados nos elementos de detalhamento, se as dimensões são condizentes, se os detalhes estão corretos e completos, se as cotas estão corretas e completas e se todos os textos estão visíveis (evitar sobreposições).
+
+
+---
+
+## Licença & Contribuições
+
+Distribuído sob licença [MIT](LICENSE). Veja [CONTRIBUTING.md](CONTRIBUTING.md) para saber como contribuir com novos comandos, crawlers de outras versões do Eberick ou itens do Roadmap.
+

@@ -1,0 +1,1889 @@
+{
+  "opcoes_modelos_3d": {
+    "controls": [
+      {
+        "id": 101,
+        "class": "SysTabControl32",
+        "enabled": true,
+        "rect": [
+          18,
+          41,
+          750,
+          403
+        ],
+        "text": "TabControl2"
+      },
+      {
+        "id": 121,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          25,
+          84,
+          329,
+          354
+        ],
+        "subtype": "GroupBox",
+        "text": "Perfil"
+      },
+      {
+        "id": 103,
+        "class": "ListBox",
+        "enabled": true,
+        "rect": [
+          33,
+          108,
+          310,
+          281
+        ],
+        "label": "",
+        "items": [
+          "AltoQi Visus",
+          "ARCHICAD 18 e 19",
+          "ARCHICAD 20",
+          "Autodesk Navisworks",
+          "Autodesk Revit",
+          "IFC2X3",
+          "IFC4",
+          "SketchUp",
+          "Solibri",
+          "Tekla",
+          "Trimble"
+        ]
+      },
+      {
+        "id": 104,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          32,
+          396,
+          30,
+          33
+        ],
+        "subtype": "DefPushButton",
+        "text": "+"
+      },
+      {
+        "id": 105,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          67,
+          396,
+          30,
+          33
+        ],
+        "subtype": "PushButton",
+        "text": "-"
+      },
+      {
+        "id": 120,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          359,
+          84,
+          401,
+          354
+        ],
+        "subtype": "GroupBox",
+        "text": "Propriedades"
+      },
+      {
+        "id": 119,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          377,
+          120,
+          45,
+          20
+        ],
+        "text": "Nome"
+      },
+      {
+        "id": 107,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          440,
+          116,
+          310,
+          25
+        ],
+        "label": "Nome",
+        "value": "AltoQi Visus"
+      },
+      {
+        "id": 118,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          377,
+          156,
+          169,
+          16
+        ],
+        "text": "Exportar nervuras das lajes"
+      },
+      {
+        "id": 116,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          573,
+          150,
+          176,
+          26
+        ],
+        "label": "Exportar nervuras das lajes",
+        "items": [
+          "Sem nervuras",
+          "Com nervuras (simples)",
+          "Com nervuras (realista)"
+        ],
+        "selected_index": 1
+      },
+      {
+        "id": 108,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          377,
+          185,
+          246,
+          30
+        ],
+        "subtype": "AutoCheckBox",
+        "text": "Exportar PropertySets",
+        "checked": true
+      },
+      {
+        "id": 109,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          399,
+          221,
+          109,
+          29
+        ],
+        "subtype": "AutoCheckBox",
+        "text": "Quantitativos",
+        "checked": true
+      },
+      {
+        "id": 110,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          573,
+          221,
+          176,
+          26
+        ],
+        "label": "",
+        "items": [
+          "Lista de itens",
+          "Grupo de itens"
+        ],
+        "selected_index": 1
+      },
+      {
+        "id": 111,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          377,
+          254,
+          244,
+          29
+        ],
+        "subtype": "AutoCheckBox",
+        "text": "Agrupar trechos de vigas e paredes",
+        "checked": true
+      },
+      {
+        "id": 113,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          377,
+          334,
+          59,
+          20
+        ],
+        "text": "Formato"
+      },
+      {
+        "id": 112,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          573,
+          328,
+          176,
+          26
+        ],
+        "label": "Formato",
+        "items": [
+          "IFC4",
+          "IFC2X3"
+        ],
+        "selected_index": 0
+      },
+      {
+        "id": 115,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          377,
+          368,
+          169,
+          16
+        ],
+        "text": "Referência dos pavimentos"
+      },
+      {
+        "id": 114,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          573,
+          361,
+          176,
+          26
+        ],
+        "label": "Referência dos pavimentos",
+        "items": [
+          "Pav. inferior",
+          "Origem do projeto"
+        ],
+        "selected_index": 0
+      },
+      {
+        "id": 1,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          250,
+          451,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "OK"
+      },
+      {
+        "id": 2,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          355,
+          451,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Cancelar"
+      },
+      {
+        "id": 9,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          460,
+          451,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Ajuda"
+      },
+      {
+        "id": 117,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          377,
+          291,
+          165,
+          20
+        ],
+        "subtype": "AutoCheckBox",
+        "text": "Exportar armaduras 3D",
+        "checked": false
+      }
+    ],
+    "subdialog_buttons": [],
+    "framework": "MFC",
+    "title": "Opções modelos 3D",
+    "size": [
+      788,
+      501
+    ],
+    "tabs": [
+      {
+        "index": 0,
+        "name": "IFC",
+        "controls": [
+          {
+            "id": 101,
+            "class": "SysTabControl32",
+            "enabled": true,
+            "rect": [
+              18,
+              41,
+              750,
+              403
+            ],
+            "text": "TabControl2"
+          },
+          {
+            "id": 121,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              25,
+              84,
+              329,
+              354
+            ],
+            "subtype": "GroupBox",
+            "text": "Perfil"
+          },
+          {
+            "id": 103,
+            "class": "ListBox",
+            "enabled": true,
+            "rect": [
+              33,
+              108,
+              310,
+              281
+            ],
+            "label": "",
+            "items": [
+              "AltoQi Visus",
+              "ARCHICAD 18 e 19",
+              "ARCHICAD 20",
+              "Autodesk Navisworks",
+              "Autodesk Revit",
+              "IFC2X3",
+              "IFC4",
+              "SketchUp",
+              "Solibri",
+              "Tekla",
+              "Trimble"
+            ]
+          },
+          {
+            "id": 104,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              32,
+              396,
+              30,
+              33
+            ],
+            "subtype": "DefPushButton",
+            "text": "+"
+          },
+          {
+            "id": 105,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              67,
+              396,
+              30,
+              33
+            ],
+            "subtype": "PushButton",
+            "text": "-"
+          },
+          {
+            "id": 120,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              359,
+              84,
+              401,
+              354
+            ],
+            "subtype": "GroupBox",
+            "text": "Propriedades"
+          },
+          {
+            "id": 119,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              120,
+              45,
+              20
+            ],
+            "text": "Nome"
+          },
+          {
+            "id": 107,
+            "class": "Edit",
+            "enabled": true,
+            "rect": [
+              440,
+              116,
+              310,
+              25
+            ],
+            "label": "Nome",
+            "value": "AltoQi Visus"
+          },
+          {
+            "id": 118,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              156,
+              169,
+              16
+            ],
+            "text": "Exportar nervuras das lajes"
+          },
+          {
+            "id": 116,
+            "class": "ComboBox",
+            "enabled": true,
+            "rect": [
+              573,
+              150,
+              176,
+              26
+            ],
+            "label": "Exportar nervuras das lajes",
+            "items": [
+              "Sem nervuras",
+              "Com nervuras (simples)",
+              "Com nervuras (realista)"
+            ],
+            "selected_index": 1
+          },
+          {
+            "id": 108,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              377,
+              185,
+              246,
+              30
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Exportar PropertySets",
+            "checked": true
+          },
+          {
+            "id": 109,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              399,
+              221,
+              109,
+              29
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Quantitativos",
+            "checked": true
+          },
+          {
+            "id": 110,
+            "class": "ComboBox",
+            "enabled": true,
+            "rect": [
+              573,
+              221,
+              176,
+              26
+            ],
+            "label": "",
+            "items": [
+              "Lista de itens",
+              "Grupo de itens"
+            ],
+            "selected_index": 1
+          },
+          {
+            "id": 111,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              377,
+              254,
+              244,
+              29
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Agrupar trechos de vigas e paredes",
+            "checked": true
+          },
+          {
+            "id": 113,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              334,
+              59,
+              20
+            ],
+            "text": "Formato"
+          },
+          {
+            "id": 112,
+            "class": "ComboBox",
+            "enabled": true,
+            "rect": [
+              573,
+              328,
+              176,
+              26
+            ],
+            "label": "Formato",
+            "items": [
+              "IFC4",
+              "IFC2X3"
+            ],
+            "selected_index": 0
+          },
+          {
+            "id": 115,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              368,
+              169,
+              16
+            ],
+            "text": "Referência dos pavimentos"
+          },
+          {
+            "id": 114,
+            "class": "ComboBox",
+            "enabled": true,
+            "rect": [
+              573,
+              361,
+              176,
+              26
+            ],
+            "label": "Referência dos pavimentos",
+            "items": [
+              "Pav. inferior",
+              "Origem do projeto"
+            ],
+            "selected_index": 0
+          },
+          {
+            "id": 1,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              250,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "OK"
+          },
+          {
+            "id": 2,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              355,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "Cancelar"
+          },
+          {
+            "id": 9,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              460,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "Ajuda"
+          },
+          {
+            "id": 117,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              377,
+              291,
+              165,
+              20
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Exportar armaduras 3D",
+            "checked": false
+          }
+        ],
+        "subdialog_buttons": []
+      },
+      {
+        "index": 1,
+        "name": "Modelo 3D",
+        "controls": [
+          {
+            "id": 101,
+            "class": "SysTabControl32",
+            "enabled": true,
+            "rect": [
+              18,
+              41,
+              750,
+              403
+            ],
+            "text": "TabControl2"
+          },
+          {
+            "id": 121,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              25,
+              84,
+              329,
+              354
+            ],
+            "subtype": "GroupBox",
+            "text": "Perfil"
+          },
+          {
+            "id": 103,
+            "class": "ListBox",
+            "enabled": true,
+            "rect": [
+              33,
+              108,
+              310,
+              281
+            ],
+            "label": "",
+            "items": [
+              "LOD200 - Exportação modelo Qi3D AltoQi",
+              "LOD350 - Exportação modelo Qi3D AltoQi"
+            ]
+          },
+          {
+            "id": 104,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              32,
+              396,
+              30,
+              33
+            ],
+            "subtype": "DefPushButton",
+            "text": "+"
+          },
+          {
+            "id": 105,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              67,
+              396,
+              30,
+              33
+            ],
+            "subtype": "PushButton",
+            "text": "-"
+          },
+          {
+            "id": 120,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              359,
+              84,
+              401,
+              354
+            ],
+            "subtype": "GroupBox",
+            "text": "Propriedades"
+          },
+          {
+            "id": 119,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              120,
+              45,
+              20
+            ],
+            "text": "Nome"
+          },
+          {
+            "id": 107,
+            "class": "Edit",
+            "enabled": true,
+            "rect": [
+              440,
+              116,
+              310,
+              25
+            ],
+            "label": "Nome",
+            "value": "LOD200 - Exportação modelo Qi3D AltoQi"
+          },
+          {
+            "id": 118,
+            "class": "Static",
+            "enabled": true,
+            "rect": [
+              377,
+              156,
+              169,
+              16
+            ],
+            "text": "Exportar nervuras das lajes"
+          },
+          {
+            "id": 116,
+            "class": "ComboBox",
+            "enabled": true,
+            "rect": [
+              573,
+              150,
+              176,
+              26
+            ],
+            "label": "Exportar nervuras das lajes",
+            "items": [
+              "Sem nervuras",
+              "Com nervuras (simples)",
+              "Com nervuras (realista)"
+            ],
+            "selected_index": 0
+          },
+          {
+            "id": 108,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              377,
+              185,
+              246,
+              30
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Exportar PropertySets",
+            "checked": false
+          },
+          {
+            "id": 109,
+            "class": "Button",
+            "enabled": false,
+            "rect": [
+              399,
+              221,
+              109,
+              29
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Quantitativos",
+            "checked": false
+          },
+          {
+            "id": 110,
+            "class": "ComboBox",
+            "enabled": false,
+            "rect": [
+              573,
+              221,
+              176,
+              26
+            ],
+            "label": "",
+            "items": [
+              "Lista de itens",
+              "Grupo de itens"
+            ],
+            "selected_index": 0
+          },
+          {
+            "id": 111,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              377,
+              254,
+              244,
+              29
+            ],
+            "subtype": "AutoCheckBox",
+            "text": "Agrupar trechos de vigas e paredes",
+            "checked": false
+          },
+          {
+            "id": 1,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              250,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "OK"
+          },
+          {
+            "id": 2,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              355,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "Cancelar"
+          },
+          {
+            "id": 9,
+            "class": "Button",
+            "enabled": true,
+            "rect": [
+              460,
+              451,
+              94,
+              29
+            ],
+            "subtype": "PushButton",
+            "text": "Ajuda"
+          }
+        ],
+        "subdialog_buttons": []
+      }
+    ]
+  },
+  "exportar_modelo_3d": {
+    "framework": "Qt6",
+    "title": "Exportar",
+    "size": [
+      1020,
+      656
+    ],
+    "controls": [
+      {
+        "control_type": "Button",
+        "class": "",
+        "automation_id": "",
+        "text": "Fechar",
+        "enabled": true,
+        "rect": [
+          967,
+          1,
+          44,
+          38
+        ]
+      },
+      {
+        "control_type": "Group",
+        "class": "QGroupBox",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.group3DModels",
+        "text": "Perfis de exportação",
+        "enabled": true,
+        "rect": [
+          23,
+          53,
+          348,
+          580
+        ]
+      },
+      {
+        "control_type": "List",
+        "class": "QListWidget",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.group3DModels.listWidgetProfiles",
+        "text": "",
+        "enabled": true,
+        "rect": [
+          37,
+          86,
+          320,
+          494
+        ]
+      },
+      {
+        "control_type": "ListItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Modelo 3D",
+        "enabled": true,
+        "rect": [
+          40,
+          89,
+          315,
+          20
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.group3DModels.buttonPlus",
+        "text": "+",
+        "enabled": true,
+        "rect": [
+          37,
+          588,
+          31,
+          31
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.group3DModels.buttonMinus",
+        "text": "-",
+        "enabled": true,
+        "rect": [
+          70,
+          588,
+          31,
+          31
+        ]
+      },
+      {
+        "control_type": "Text",
+        "class": "QLabel",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupIdentification.labelIdentification",
+        "text": "Identificação",
+        "enabled": true,
+        "rect": [
+          391,
+          66,
+          85,
+          30
+        ]
+      },
+      {
+        "control_type": "Edit",
+        "class": "QLineEdit",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupIdentification.lineEdit",
+        "text": "Modelo 3D",
+        "enabled": true,
+        "rect": [
+          521,
+          66,
+          461,
+          30
+        ]
+      },
+      {
+        "control_type": "Text",
+        "class": "QLabel",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupFormat.labelFormat",
+        "text": "Formato",
+        "enabled": true,
+        "rect": [
+          391,
+          130,
+          56,
+          25
+        ]
+      },
+      {
+        "control_type": "RadioButton",
+        "class": "QRadioButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupFormat.radioButtonIFC",
+        "text": "IFC",
+        "enabled": true,
+        "rect": [
+          517,
+          130,
+          48,
+          25
+        ],
+        "checked": true
+      },
+      {
+        "control_type": "RadioButton",
+        "class": "QRadioButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupFormat.radioButtonOQ3D",
+        "text": "OQ3D",
+        "enabled": true,
+        "rect": [
+          577,
+          130,
+          66,
+          25
+        ],
+        "checked": false
+      },
+      {
+        "control_type": "Group",
+        "class": "QGroupBox",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupExport",
+        "text": "Exportar",
+        "enabled": true,
+        "rect": [
+          377,
+          175,
+          619,
+          116
+        ]
+      },
+      {
+        "control_type": "RadioButton",
+        "class": "QRadioButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupExport.radioButtonBuilding",
+        "text": "Edificação completa",
+        "enabled": true,
+        "rect": [
+          391,
+          209,
+          160,
+          25
+        ],
+        "checked": true
+      },
+      {
+        "control_type": "RadioButton",
+        "class": "QRadioButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupExport.radioButtonStorey",
+        "text": "Pavimentos selecionados",
+        "enabled": true,
+        "rect": [
+          391,
+          241,
+          193,
+          25
+        ],
+        "checked": false
+      },
+      {
+        "control_type": "List",
+        "class": "QListWidget",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupExport.listWidgetStorey",
+        "text": "",
+        "enabled": false,
+        "rect": [
+          592,
+          209,
+          390,
+          69
+        ]
+      },
+      {
+        "control_type": "ListItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Reservatório",
+        "enabled": true,
+        "rect": [
+          595,
+          211,
+          368,
+          20
+        ]
+      },
+      {
+        "control_type": "ListItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Cobertura",
+        "enabled": true,
+        "rect": [
+          595,
+          231,
+          368,
+          20
+        ]
+      },
+      {
+        "control_type": "ListItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Térreo",
+        "enabled": true,
+        "rect": [
+          595,
+          251,
+          368,
+          20
+        ]
+      },
+      {
+        "control_type": "ListItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Baldrame",
+        "enabled": true,
+        "rect": [
+          595,
+          271,
+          368,
+          20
+        ]
+      },
+      {
+        "control_type": "Group",
+        "class": "QGroupBox",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupOptions",
+        "text": "Opções de exportação",
+        "enabled": true,
+        "rect": [
+          377,
+          298,
+          619,
+          76
+        ]
+      },
+      {
+        "control_type": "Text",
+        "class": "QLabel",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupOptions.labelProfile",
+        "text": "Perfil de exportação",
+        "enabled": true,
+        "rect": [
+          391,
+          331,
+          273,
+          29
+        ]
+      },
+      {
+        "control_type": "ComboBox",
+        "class": "QComboBox",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupOptions.comboBoxProfile",
+        "text": "Opções de exportação",
+        "enabled": true,
+        "rect": [
+          671,
+          331,
+          273,
+          29
+        ],
+        "items": []
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupOptions.buttonBrowseProfile",
+        "text": "...",
+        "enabled": true,
+        "rect": [
+          951,
+          331,
+          31,
+          29
+        ]
+      },
+      {
+        "control_type": "Text",
+        "class": "QLabel",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupDestination.labelDestination",
+        "text": "Destino",
+        "enabled": true,
+        "rect": [
+          391,
+          394,
+          50,
+          20
+        ]
+      },
+      {
+        "control_type": "Edit",
+        "class": "QLineEdit",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupDestination.lineEditDestination",
+        "text": "C:\\Users\\Eduardo\\Desktop\\testes eberick\\prj\\Testador Pavimentos\\Arquivos do projeto",
+        "enabled": true,
+        "rect": [
+          498,
+          550,
+          451,
+          30
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.groupDestination.buttonBrowseDestination",
+        "text": "...",
+        "enabled": true,
+        "rect": [
+          953,
+          550,
+          29,
+          29
+        ]
+      },
+      {
+        "control_type": "Tree",
+        "class": "TQtCustomTreeView",
+        "automation_id": "",
+        "text": "",
+        "enabled": true,
+        "rect": [
+          498,
+          394,
+          484,
+          150
+        ]
+      },
+      {
+        "control_type": "TreeItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Arquivos do projeto",
+        "enabled": true,
+        "rect": [
+          520,
+          396,
+          166,
+          23
+        ]
+      },
+      {
+        "control_type": "TreeItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Desenhos",
+        "enabled": true,
+        "rect": [
+          538,
+          419,
+          148,
+          23
+        ]
+      },
+      {
+        "control_type": "TreeItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Documentos",
+        "enabled": true,
+        "rect": [
+          538,
+          441,
+          148,
+          23
+        ]
+      },
+      {
+        "control_type": "TreeItem",
+        "class": "",
+        "automation_id": "",
+        "text": "Modelos 3D",
+        "enabled": true,
+        "rect": [
+          538,
+          464,
+          148,
+          23
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.buttonSave",
+        "text": "Salvar",
+        "enabled": true,
+        "rect": [
+          502,
+          600,
+          94,
+          33
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.buttonGenerate",
+        "text": "Gerar",
+        "enabled": true,
+        "rect": [
+          602,
+          600,
+          94,
+          33
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.buttonGenerateAll",
+        "text": "Gerar todos",
+        "enabled": true,
+        "rect": [
+          702,
+          600,
+          94,
+          33
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.buttonCancel",
+        "text": "Cancelar",
+        "enabled": true,
+        "rect": [
+          802,
+          600,
+          94,
+          33
+        ]
+      },
+      {
+        "control_type": "Button",
+        "class": "QPushButton",
+        "automation_id": "RibbonMainWindow.TQtExport3DModelsForm.buttonHelp",
+        "text": "Ajuda",
+        "enabled": true,
+        "rect": [
+          902,
+          600,
+          94,
+          33
+        ]
+      }
+    ],
+    "subdialog_buttons": []
+  },
+  "vincular_dialog_1": {
+    "controls": [
+      {
+        "id": 0,
+        "class": "DUIViewWndClassName",
+        "enabled": true,
+        "rect": [
+          10,
+          108,
+          940,
+          381
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "DirectUIHWND",
+        "enabled": true,
+        "rect": [
+          10,
+          108,
+          940,
+          381
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "CtrlNotifySink",
+        "enabled": true,
+        "rect": [
+          13,
+          146,
+          193,
+          343
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "NamespaceTreeControl",
+        "enabled": true,
+        "rect": [
+          13,
+          146,
+          193,
+          343
+        ],
+        "text": "Controle da Árvore de Namespace"
+      },
+      {
+        "id": 100,
+        "class": "SysTreeView32",
+        "enabled": true,
+        "rect": [
+          13,
+          146,
+          193,
+          343
+        ],
+        "tree_items": [
+          {
+            "depth": 0,
+            "text": "Área de Trabalho"
+          },
+          {
+            "depth": 1,
+            "text": "Início"
+          },
+          {
+            "depth": 1,
+            "text": "Galeria"
+          },
+          {
+            "depth": 1,
+            "text": "Área de Trabalho"
+          },
+          {
+            "depth": 1,
+            "text": "Downloads"
+          },
+          {
+            "depth": 1,
+            "text": "Downloads Torrent"
+          },
+          {
+            "depth": 1,
+            "text": "Documentos"
+          },
+          {
+            "depth": 1,
+            "text": "Imagens"
+          },
+          {
+            "depth": 1,
+            "text": "Vídeos"
+          },
+          {
+            "depth": 1,
+            "text": "Abaqus"
+          },
+          {
+            "depth": 1,
+            "text": "Este Computador"
+          },
+          {
+            "depth": 2,
+            "text": "Disco Local (C:)"
+          },
+          {
+            "depth": 2,
+            "text": "eduardo.werner@acad.ufsm.br -... (G:)"
+          },
+          {
+            "depth": 2,
+            "text": "eduswern@gmail.com - Google D... (H:)"
+          },
+          {
+            "depth": 1,
+            "text": "Rede"
+          }
+        ]
+      },
+      {
+        "id": 0,
+        "class": "CtrlNotifySink",
+        "enabled": true,
+        "rect": [
+          210,
+          146,
+          740,
+          343
+        ],
+        "text": ""
+      },
+      {
+        "id": 1121,
+        "class": "SHELLDLL_DefView",
+        "enabled": true,
+        "rect": [
+          210,
+          146,
+          740,
+          343
+        ],
+        "text": "ShellView"
+      },
+      {
+        "id": 0,
+        "class": "DirectUIHWND",
+        "enabled": true,
+        "rect": [
+          210,
+          146,
+          740,
+          343
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "CtrlNotifySink",
+        "enabled": true,
+        "rect": [
+          210,
+          468,
+          740,
+          21
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "ScrollBar",
+        "enabled": true,
+        "rect": [
+          210,
+          468,
+          740,
+          21
+        ],
+        "text": ""
+      },
+      {
+        "id": 1090,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          173,
+          505,
+          45,
+          19
+        ],
+        "text": "&Nome:"
+      },
+      {
+        "id": 1148,
+        "class": "ComboBoxEx32",
+        "enabled": true,
+        "rect": [
+          224,
+          500,
+          455,
+          30
+        ],
+        "text": ""
+      },
+      {
+        "id": 1148,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          224,
+          500,
+          455,
+          30
+        ],
+        "label": "&Nome:",
+        "items": [],
+        "selected_index": -1
+      },
+      {
+        "id": 1148,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          229,
+          506,
+          425,
+          19
+        ],
+        "label": "&Nome:",
+        "value": ""
+      },
+      {
+        "id": 1089,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          10,
+          39,
+          0,
+          0
+        ],
+        "text": "&Tipo:"
+      },
+      {
+        "id": 1136,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          694,
+          500,
+          235,
+          29
+        ],
+        "label": "&Nome:",
+        "items": [
+          "Modelos 3D (*.ifc)",
+          "Modelos 3D (*.oq3d)",
+          "Modelos 3D (*.q3d)"
+        ],
+        "selected_index": 0
+      },
+      {
+        "id": 1,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          694,
+          536,
+          110,
+          33
+        ],
+        "subtype": "Button(13)",
+        "text": "&Abrir"
+      },
+      {
+        "id": 2,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          819,
+          536,
+          110,
+          33
+        ],
+        "subtype": "PushButton",
+        "text": "Cancelar"
+      },
+      {
+        "id": -1,
+        "class": "ScrollBar",
+        "enabled": true,
+        "rect": [
+          929,
+          569,
+          21,
+          21
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "WorkerW",
+        "enabled": true,
+        "rect": [
+          10,
+          39,
+          940,
+          69
+        ],
+        "text": ""
+      },
+      {
+        "id": 40965,
+        "class": "ReBarWindow32",
+        "enabled": true,
+        "rect": [
+          10,
+          39,
+          940,
+          69
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "TravelBand",
+        "enabled": true,
+        "rect": [
+          10,
+          50,
+          125,
+          43
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "ToolbarWindow32",
+        "enabled": true,
+        "rect": [
+          15,
+          53,
+          120,
+          40
+        ],
+        "text": "Botões de navegação"
+      },
+      {
+        "id": 0,
+        "class": "UpBand",
+        "enabled": true,
+        "rect": [
+          135,
+          49,
+          45,
+          45
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "ToolbarWindow32",
+        "enabled": true,
+        "rect": [
+          135,
+          53,
+          45,
+          45
+        ],
+        "text": "Faixa para cima"
+      },
+      {
+        "id": 41477,
+        "class": "Address Band Root",
+        "enabled": true,
+        "rect": [
+          180,
+          39,
+          489,
+          65
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "msctls_progress32",
+        "enabled": true,
+        "rect": [
+          183,
+          51,
+          484,
+          43
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "Breadcrumb Parent",
+        "enabled": true,
+        "rect": [
+          183,
+          51,
+          399,
+          43
+        ],
+        "text": ""
+      },
+      {
+        "id": 1001,
+        "class": "ToolbarWindow32",
+        "enabled": true,
+        "rect": [
+          190,
+          51,
+          391,
+          43
+        ],
+        "text": "Endereço: C:\\Users\\Eduardo\\Desktop\\testes eberick\\eberick_cli\\workflows"
+      },
+      {
+        "id": 0,
+        "class": "ToolbarWindow32",
+        "enabled": true,
+        "rect": [
+          581,
+          51,
+          85,
+          43
+        ],
+        "text": "Faixa de endereços"
+      },
+      {
+        "id": 0,
+        "class": "SeparatorBand",
+        "enabled": true,
+        "rect": [
+          674,
+          70,
+          8,
+          1
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "UniversalSearchBand",
+        "enabled": true,
+        "rect": [
+          681,
+          46,
+          255,
+          50
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "Search Box",
+        "enabled": true,
+        "rect": [
+          681,
+          50,
+          255,
+          45
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "SearchEditBoxWrapperClass",
+        "enabled": true,
+        "rect": [
+          688,
+          50,
+          243,
+          45
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "DirectUIHWND",
+        "enabled": true,
+        "rect": [
+          688,
+          50,
+          243,
+          45
+        ],
+        "text": ""
+      },
+      {
+        "id": 0,
+        "class": "SeparatorBand",
+        "enabled": true,
+        "rect": [
+          941,
+          70,
+          9,
+          1
+        ],
+        "text": ""
+      }
+    ],
+    "subdialog_buttons": [],
+    "framework": "MFC",
+    "title": "Abrir",
+    "size": [
+      960,
+      600
+    ]
+  }
+}

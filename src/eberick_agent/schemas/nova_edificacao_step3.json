@@ -1,0 +1,310 @@
+{
+  "framework": "Qt6",
+  "title": "Nova edificação (passo 3 de 3)",
+  "size": [
+    945,
+    711
+  ],
+  "controls": [
+    {
+      "control_type": "Button",
+      "class": "",
+      "automation_id": "",
+      "text": "Fechar",
+      "enabled": true,
+      "rect": [
+        892,
+        1,
+        44,
+        38
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QPushButton",
+      "automation_id": "__qt__passive_wizardbutton0",
+      "text": "<< Voltar",
+      "enabled": true,
+      "rect": [
+        523,
+        655,
+        94,
+        33
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QPushButton",
+      "automation_id": "qt_wizard_finish",
+      "text": "OK",
+      "enabled": true,
+      "rect": [
+        625,
+        655,
+        94,
+        33
+      ]
+    },
+    {
+      "control_type": "Group",
+      "class": "QGroupBox",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        35,
+        64,
+        875,
+        550
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QToolButton",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        863,
+        97,
+        33,
+        31
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QToolButton",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        863,
+        136,
+        33,
+        31
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QToolButton",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        863,
+        175,
+        33,
+        31
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QToolButton",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        863,
+        214,
+        33,
+        31
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QToolButton",
+      "automation_id": "",
+      "text": "Pavimentos",
+      "enabled": true,
+      "rect": [
+        863,
+        252,
+        33,
+        31
+      ]
+    },
+    {
+      "control_type": "Table",
+      "class": "TQtGrid",
+      "automation_id": "",
+      "text": "",
+      "enabled": true,
+      "rect": [
+        48,
+        97,
+        808,
+        465
+      ]
+    },
+    {
+      "control_type": "Header",
+      "class": "",
+      "automation_id": "",
+      "text": "Pavimento",
+      "enabled": true,
+      "rect": [
+        68,
+        100,
+        261,
+        30
+      ]
+    },
+    {
+      "control_type": "Header",
+      "class": "",
+      "automation_id": "",
+      "text": "Repetições",
+      "enabled": true,
+      "rect": [
+        330,
+        100,
+        174,
+        30
+      ]
+    },
+    {
+      "control_type": "Header",
+      "class": "",
+      "automation_id": "",
+      "text": "Altura (cm)",
+      "enabled": true,
+      "rect": [
+        503,
+        100,
+        175,
+        30
+      ]
+    },
+    {
+      "control_type": "Header",
+      "class": "",
+      "automation_id": "",
+      "text": "Nível (cm)",
+      "enabled": true,
+      "rect": [
+        678,
+        100,
+        175,
+        30
+      ]
+    },
+    {
+      "control_type": "Header",
+      "class": "",
+      "automation_id": "",
+      "text": "",
+      "enabled": true,
+      "rect": [
+        51,
+        130,
+        18,
+        30
+      ]
+    },
+    {
+      "control_type": "DataItem",
+      "class": "",
+      "automation_id": "",
+      "text": "Pavimento",
+      "enabled": true,
+      "rect": [
+        68,
+        130,
+        260,
+        29
+      ]
+    },
+    {
+      "control_type": "DataItem",
+      "class": "",
+      "automation_id": "",
+      "text": "1",
+      "enabled": true,
+      "rect": [
+        330,
+        130,
+        173,
+        29
+      ]
+    },
+    {
+      "control_type": "DataItem",
+      "class": "",
+      "automation_id": "",
+      "text": "400.00",
+      "enabled": true,
+      "rect": [
+        503,
+        130,
+        174,
+        29
+      ]
+    },
+    {
+      "control_type": "DataItem",
+      "class": "",
+      "automation_id": "",
+      "text": "0.00",
+      "enabled": true,
+      "rect": [
+        678,
+        130,
+        174,
+        29
+      ]
+    },
+    {
+      "control_type": "Text",
+      "class": "QLabel",
+      "automation_id": "",
+      "text": "Nível do solo (cm):",
+      "enabled": true,
+      "rect": [
+        48,
+        570,
+        125,
+        30
+      ]
+    },
+    {
+      "control_type": "Edit",
+      "class": "QLineEdit",
+      "automation_id": "",
+      "text": "0.00",
+      "enabled": true,
+      "rect": [
+        181,
+        570,
+        100,
+        30
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QPushButton",
+      "automation_id": "qt_wizard_cancel",
+      "text": "Cancelar",
+      "enabled": true,
+      "rect": [
+        726,
+        655,
+        94,
+        33
+      ]
+    },
+    {
+      "control_type": "Button",
+      "class": "QPushButton",
+      "automation_id": "__qt__passive_wizardbutton5",
+      "text": "Ajuda",
+      "enabled": true,
+      "rect": [
+        827,
+        655,
+        94,
+        33
+      ]
+    }
+  ],
+  "subdialog_buttons": []
+}

@@ -1,0 +1,438 @@
+# -*- coding: utf-8 -*-
+"""
+eberick_agent.mcp_server - Servidor MCP local (stdio) para o AltoQi Eberick.
+
+Expõe todas as capacidades offline (análise IFC, extração de plantas DXF/PNG,
+geometria de .CRQ, busca nos 9.764+ controles mapeados) e online (criação de
+edificação, pavimentos, alinhamento e plano de corte de IFC, janela Desenho,
+escadas, configurações e comandos CAD nativos) como ferramentas tipadas MCP.
+"""
+import json
+import os
+from typing import Any, Dict, List, Optional
+
+try:
+    from mcp.server.mcpserver import MCPServer as _MCPServer
+except ImportError:
+    from mcp.server.fastmcp import FastMCP as _MCPServer
+
+from eberick_agent.core.crq_parser import parse_crq_beams
+from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+
+mcp = _MCPServer("eberick")
+
+SCHEMAS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schemas")
+
+
+def _drv():
+    """Conecta à instância aberta do AltoQi Eberick."""
+    from eberick_agent.core.driver import EberickDriver
+    drv = EberickDriver()
+    drv.connect(quiet=True)
+    return drv
+
+
+def _load_schema(filename: str) -> Dict[str, Any]:
+    path = os.path.join(SCHEMAS_DIR, filename)
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ==============================================================================
+# 1. FERRAMENTAS OFFLINE (não precisam do Eberick aberto)
+# ==============================================================================
+
+@mcp.tool()
+def eberick_ifc_inspect(ifc_path: str) -> Dict[str, Any]:
+    """[Offline] Retorna resumo completo de um arquivo .ifc: schema, unidades, projeto,
+    pavimentos (níveis em m/cm e pés-direitos) e contagem de classes IFC."""
+    return IFCAnalyzer(ifc_path).inspect_summary()
+
+
+@mcp.tool()
+def eberick_ifc_storeys(ifc_path: str) -> Dict[str, Any]:
+    """[Offline] Extrai os níveis de pavimentos (nomes, elevação em m/cm, pé-direito e
+    contagem de paredes/lajes/vigas/aberturas) de um arquivo .ifc."""
+    an = IFCAnalyzer(ifc_path)
+    return {"file": an.ifc_path, "storeys": an.get_storeys()}
+
+
+@mcp.tool()
+def eberick_ifc_elements(
+    ifc_path: str,
+    storey: Optional[str] = None,
+    element_type: str = "all",
+    min_wall_thickness_cm: float = 7.0,
+) -> Dict[str, Any]:
+    """[Offline] Extrai geometria (cm), dimensões, aberturas e materiais de elementos de um .ifc.
+    element_type: 'all' | 'walls' | 'slabs' | 'beams' | 'columns' | 'stairs' | 'openings' | 'spaces'."""
+    an = IFCAnalyzer(ifc_path)
+    t = element_type.strip().lower()
+    if t == "all":
+        return an.extract_storey_plan_data(storey=storey, min_wall_thickness_cm=min_wall_thickness_cm)
+    if t == "walls":
+        items = an.extract_walls(storey=storey, min_thickness_cm=min_wall_thickness_cm)
+        return {"file": an.ifc_path, "storey": storey, "count": len(items), "walls": items}
+    if t == "slabs":
+        items = an.extract_slabs(storey=storey)
+        return {"file": an.ifc_path, "storey": storey, "count": len(items), "slabs": items}
+    if t in ("beams", "columns"):
+        bc = an.extract_beams_and_columns(storey=storey)
+        return {"file": an.ifc_path, "storey": storey, "count": len(bc[t]), t: bc[t]}
+    if t == "stairs":
+        items = an.extract_stairs(storey=storey)
+        return {"file": an.ifc_path, "storey": storey, "count": len(items), "stairs": items}
+    if t == "openings":
+        items = an.extract_openings_standalone(storey=storey)
+        return {"file": an.ifc_path, "storey": storey, "count": len(items), "openings": items}
+    if t == "spaces":
+        items = an.extract_spaces(storey=storey)
+        return {"file": an.ifc_path, "storey": storey, "count": len(items), "spaces": items}
+    raise ValueError(f"element_type inválido: {element_type}")
+
+
+@mcp.tool()
+def eberick_ifc_extract_plan(
+    ifc_path: str,
+    out_dxf: str,
+    storey: Optional[str] = None,
+    out_png: Optional[str] = None,
+    unit: str = "cm",
+    origin_zero: bool = False,
+    min_wall_thickness_cm: float = 7.0,
+    include_axes: bool = True,
+    include_labels: bool = False,
+) -> Dict[str, Any]:
+    """[Offline] Extrai planta baixa 2D limpa em DXF R2007 (compatível com AltoQi Eberick)
+    e opcionalmente prévia PNG de um pavimento do .ifc."""
+    an = IFCAnalyzer(ifc_path)
+    data = an.extract_storey_plan_data(storey=storey, min_wall_thickness_cm=min_wall_thickness_cm)
+    res: Dict[str, Any] = {
+        "dxf": an.export_floor_plan_dxf(
+            out_dxf,
+            storey=storey,
+            min_wall_thickness_cm=min_wall_thickness_cm,
+            unit=unit,
+            origin_zero=origin_zero,
+            include_axes=include_axes,
+            include_labels=include_labels,
+            plan_data=data,
+        )
+    }
+    if out_png:
+        res["png"] = an.export_floor_plan_png(
+            out_png, storey=storey, min_wall_thickness_cm=min_wall_thickness_cm, plan_data=data
+        )
+    return res
+
+
+@mcp.tool()
+def eberick_crq_beams(crq_path: str) -> Dict[str, Any]:
+    """[Offline] Extrai os eixos geométricos reais e pontos médios das vigas de um arquivo .crq
+    (somando excentricidades 644..647 aos centros dos apoios 100/101)."""
+    return parse_crq_beams(crq_path)
+
+
+@mcp.tool()
+def eberick_schema_search(query: str) -> Dict[str, Any]:
+    """[Offline] Busca por palavra-chave nos 290 comandos CAD e 41 janelas de configuração
+    mapeados (9.764+ controles)."""
+    q = query.strip().lower()
+    dialogs = _load_schema("dialogs_schema.json").get("comandos", [])
+    configs = _load_schema("configs_schema.json").get("configuracoes", [])
+    cmds = [
+        {
+            "comando": c["comando"],
+            "categoria": c["categoria"],
+            "descricao": c["descricao"],
+            "dialogo": (c.get("dialogo") or {}).get("title"),
+            "prompt": c.get("prompt_rodape"),
+        }
+        for c in dialogs
+        if q in f"{c.get('categoria','')} {c.get('comando','')} {c.get('descricao','')} {c.get('prompt_rodape','')} {(c.get('dialogo') or {}).get('title','')}".lower()
+    ]
+    cfgs = [
+        {
+            "grupo": cfg["grupo"],
+            "item": cfg["item"],
+            "dialogo": (cfg.get("dialogo") or {}).get("title"),
+            "abas": [t.get("name", "") for t in (cfg.get("dialogo") or {}).get("tabs", [])],
+        }
+        for cfg in configs
+        if q in f"{cfg.get('grupo','')} {cfg.get('item','')} {(cfg.get('dialogo') or {}).get('title','')}".lower()
+    ]
+    return {"query": query, "comandos": cmds[:25], "configuracoes": cfgs[:25]}
+
+
+# ==============================================================================
+# 2. FERRAMENTAS ONLINE (interagem ao vivo com o AltoQi Eberick aberto)
+# ==============================================================================
+
+@mcp.tool()
+def eberick_status() -> Dict[str, Any]:
+    """Retorna status ao vivo do Eberick: título, projeto aberto, prompt atual, abas e diálogos abertos."""
+    drv = _drv()
+    return {
+        "pid": drv.pid,
+        "window_title": drv.get_window_title(),
+        "project_open": drv.is_project_open(),
+        "project_name": drv.get_project_name(),
+        "prompt": drv.get_prompt(),
+        "open_tabs": [t for t, _ in drv.list_croqui_tabs()],
+        "open_dialogs": [{"hwnd": h, "title": t, "class": c} for h, t, c in drv.list_dialogs()],
+    }
+
+
+@mcp.tool()
+def eberick_tree() -> List[Dict[str, Any]]:
+    """Lê a árvore completa da janela 'Edificação' (pavimentos, croquis, desenhos, modelos 3D)."""
+    return _drv().read_edificacao_tree()
+
+
+@mcp.tool()
+def eberick_project_new(
+    name: str,
+    directory: Optional[str] = None,
+    floors: Optional[List[Dict[str, Any]]] = None,
+    estado: str = "Acre (AC)",
+    municipio: str = "Acrelândia",
+    tipo: str = "Residencial",
+    categoria: str = "Multifamiliar / Condomínios",
+    iniciativa: str = "Privada",
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Cria uma nova edificação no assistente 'Nova edificação' (3 passos).
+    floors: lista opcional de dicts {'name': str, 'height': float_cm, 'rep': int}.
+    Por segurança, dry-run por padrão; passe apply=True para finalizar a criação."""
+    return _drv().create_new_project(
+        name=name,
+        directory=directory,
+        floors=floors,
+        estado=estado,
+        municipio=municipio,
+        tipo=tipo,
+        categoria=categoria,
+        iniciativa=iniciativa,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_floors_list() -> Dict[str, Any]:
+    """Lê a tabela completa de pavimentos (nomes, alturas, níveis, nível do solo) em 'Propriedades dos pavimentos'."""
+    return _drv().list_floors()
+
+
+@mcp.tool()
+def eberick_floors_add(
+    ref_floor: str,
+    name: str,
+    height_cm: float,
+    position: str = "above",
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Adiciona um novo pavimento acima ('above') ou abaixo ('below') de ref_floor. Dry-run sem apply=True."""
+    return _drv().add_floor(ref_floor=ref_floor, name=name, height=height_cm, position=position, apply=apply)
+
+
+@mcp.tool()
+def eberick_floors_add_intermediate(
+    floor: str,
+    height_cm: float,
+    copy_pillars: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Insere um nível intermediário em `floor` (altura em cm relativa ao pavimento inferior).
+    copy_pillars=False responde 'Não' ao diálogo de pilares nascendo no pavimento."""
+    return _drv().add_intermediate_level(floor=floor, height=height_cm, copy_pillars=copy_pillars, apply=apply)
+
+
+@mcp.tool()
+def eberick_floors_import_crq(floor: str, crq_path: str, apply: bool = True) -> Dict[str, Any]:
+    """Importa um arquivo .crq para o pavimento especificado no Eberick."""
+    return _drv().import_croqui(floor_name=floor, crq_path=crq_path, apply=apply)
+
+
+@mcp.tool()
+def eberick_floors_export_crq(floor: str, crq_path: str, apply: bool = True) -> Dict[str, Any]:
+    """Exporta o croqui do pavimento especificado para .crq."""
+    return _drv().export_croqui(floor_name=floor, crq_path=crq_path, apply=apply)
+
+
+@mcp.tool()
+def eberick_ifc_list() -> Dict[str, Any]:
+    """Lista os modelos 3D/IFC vinculados em 'Modelos 3D' no projeto aberto."""
+    return _drv().list_ifc_models()
+
+
+@mcp.tool()
+def eberick_ifc_link(ifc_path: str, apply: bool = True) -> Dict[str, Any]:
+    """Vincula um arquivo .ifc ao projeto aberto ('Arquivo -> Interoperabilidade BIM -> Vincular modelo 3D...')."""
+    return _drv().link_ifc(ifc_path=ifc_path, apply=apply)
+
+
+@mcp.tool()
+def eberick_ifc_align(
+    model_name: Optional[str] = None,
+    dx_cm: Optional[float] = None,
+    dy_cm: Optional[float] = None,
+    dz_cm: Optional[float] = None,
+    angle_deg: Optional[float] = None,
+    from_ifc: Optional[List[float]] = None,
+    to_struct: Optional[List[float]] = None,
+    from_ifc2: Optional[List[float]] = None,
+    to_struct2: Optional[List[float]] = None,
+    positioning: Optional[str] = None,
+    reset: bool = False,
+    inspect_only: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Alinha um modelo IFC vinculado à estrutura via 'Localização' (X, Y, Z em cm e Rotação em graus).
+    Aceita deslocamento direto, 1 ponto de referência (from_ifc/to_struct) ou 2 pontos (auto-rotação + verificação de escala).
+    Dry-run 100% seguro sem apply=True."""
+    return _drv().align_ifc(
+        model_name=model_name,
+        dx=dx_cm,
+        dy=dy_cm,
+        dz=dz_cm,
+        angle=angle_deg,
+        positioning=positioning,
+        from_ifc=tuple(from_ifc) if from_ifc else None,
+        to_struct=tuple(to_struct) if to_struct else None,
+        from_ifc2=tuple(from_ifc2) if from_ifc2 else None,
+        to_struct2=tuple(to_struct2) if to_struct2 else None,
+        reset=reset,
+        inspect_only=inspect_only,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_ifc_cut_plane(
+    model_name: Optional[str] = None,
+    scope: Optional[str] = None,
+    groups: Optional[List[str]] = None,
+    exclude_groups: Optional[List[str]] = None,
+    floors: Optional[List[str]] = None,
+    cut_overrides: Optional[Dict[str, Dict[str, float]]] = None,
+    inspect_only: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Inspeciona ou gera plantas de referência 2D nativas via 'Plano de corte...' do modelo IFC vinculado.
+    cut_overrides ex.: {'Baldrame': {'sup': 150, 'inf': -30}}. Dry-run sem apply=True."""
+    return _drv().ifc_cut_plane(
+        model_name=model_name,
+        scope=scope,
+        groups=groups,
+        exclude_groups=exclude_groups,
+        floors=floors,
+        cut_overrides=cut_overrides,
+        inspect_only=inspect_only,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_desenho_import_dxf(
+    floor: str,
+    dxf_path: str,
+    scale_mode: str = "auto",
+    orig_scale: str = "1:1",
+    orig_unit: str = "Centímetros",
+    layer_mode: str = "keep",
+    target_layer: str = "Arquitetura",
+    origin_xy: Optional[List[float]] = None,
+    apply: bool = True,
+) -> Dict[str, Any]:
+    """Importa um arquivo .dxf/.dwg na janela 'Desenho-<floor>' (sob Croqui -> Forma -> Desenho).
+    Padrão: scale_mode='auto', orig_scale='1:1', orig_unit='Centímetros' (escala 1:1 exata em cm)."""
+    return _drv().import_dxf_to_desenho(
+        floor_name=floor,
+        dxf_path=dxf_path,
+        scale_mode=scale_mode,
+        orig_scale=orig_scale,
+        orig_unit=orig_unit,
+        layer_mode=layer_mode,
+        target_layer=target_layer,
+        origin_xy=tuple(origin_xy) if origin_xy else None,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_stair_launch(
+    floor_top: str,
+    stair_name: str,
+    pt_apoio: List[float],
+    pt_base: List[float],
+    floor_base: Optional[str] = None,
+    pt_lat1: Optional[List[float]] = None,
+    pt_lat2: Optional[List[float]] = None,
+    guide_lat1: Optional[List[List[float]]] = None,
+    guide_lat2: Optional[List[List[float]]] = None,
+    tipo_secao: Optional[str] = None,
+    espessura: Optional[float] = None,
+    revestimento: Optional[float] = None,
+    acidental: Optional[float] = None,
+    piso: Optional[float] = None,
+    espelho: Optional[float] = None,
+    primeira_face: Optional[float] = None,
+    auto_adjust: bool = True,
+) -> Dict[str, Any]:
+    """Lança um lance de escada completo por coordenadas (suporta linhas guia temporárias
+    guide_lat1=[[x1,y1],[x2,y2]] criadas e apagadas automaticamente)."""
+    return _drv().launch_stair_flight(
+        floor_top=floor_top,
+        stair_name=stair_name,
+        pt_apoio=tuple(pt_apoio),
+        pt_lat1=tuple(pt_lat1) if pt_lat1 else None,
+        pt_lat2=tuple(pt_lat2) if pt_lat2 else None,
+        pt_base=tuple(pt_base),
+        floor_base=floor_base,
+        tipo_secao=tipo_secao,
+        espessura=espessura,
+        piso=piso,
+        espelho=espelho,
+        primeira_face=primeira_face,
+        revestimento=revestimento,
+        acidental=acidental,
+        guide_lat1=(tuple(guide_lat1[0]), tuple(guide_lat1[1])) if guide_lat1 else None,
+        guide_lat2=(tuple(guide_lat2[0]), tuple(guide_lat2[1])) if guide_lat2 else None,
+        auto_adjust=auto_adjust,
+    )
+
+
+@mcp.tool()
+def eberick_config_get(grupo: str, item: str, tab: Optional[str] = None, all_tabs: bool = False) -> Dict[str, Any]:
+    """Lê valores ao vivo de uma janela em Estrutura -> Configurações (Projeto|Desenho|Sistema|Analise) e fecha com Cancelar."""
+    drv = _drv()
+    dh, _, _ = drv.open_config_dialog(grupo, item)
+    try:
+        if tab:
+            sel = drv.select_dialog_tab(dh, tab)
+            sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
+            sc["selected_tab"] = sel
+        else:
+            sc = drv.dump_dialog_schema(dh, crawl_tabs=all_tabs)
+        sc.pop("_subdialog_btn_hwnds", None)
+        return sc
+    finally:
+        drv.close_dialog(dh)
+
+
+@mcp.tool()
+def eberick_dialog_cancel() -> Dict[str, Any]:
+    """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
+    drv = _drv()
+    drv.cancel_all()
+    return {"status": "cancelled", "prompt": drv.get_prompt(), "open_dialogs": drv.list_dialogs()}
+
+
+def main():
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

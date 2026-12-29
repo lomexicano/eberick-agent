@@ -1,0 +1,1235 @@
+#!/usr/bin/env python
+"""
+eberick-cli — Ponte de linha de comando para o AltoQi Eberick 2026.
+
+Controla o Eberick sem depender de cliques frágeis na Ribbon:
+  - Linha de comando CAD nativa (290 comandos + coordenadas X,Y no QLineEdit)
+  - Leitura do prompt ao vivo no rodapé (Qtitan::RibbonStatusBar QLabel)
+  - Navegação da árvore 'Edificação' (SysTreeView32) e abas de croqui (QTabBar)
+  - Preenchimento declarativo de diálogos MFC (#32770) por DlgCtrlID ou rótulo
+  - Consulta offline aos schemas mapeados (9.764 controles em 275 diálogos/sub-diálogos)
+
+Parada de emergência a qualquer momento: Ctrl+Shift+Q, Ctrl+C ou mouse em (0, 0).
+"""
+import argparse
+import json
+import os
+import sys
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
+SCHEMAS_DIR = os.path.join(ROOT_DIR, "schemas")
+sys.path.insert(0, ROOT_DIR)
+
+
+def _out(data, as_json=False):
+    if as_json:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+    if isinstance(data, str):
+        print(data)
+    else:
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _parse_kv_list(kv_list):
+    fields = {}
+    for item in kv_list or []:
+        if "=" not in item:
+            raise ValueError(f"Formato inválido em --set '{item}'. Use CHAVE=VALOR (ex: b=20 ou 810=20).")
+        k, v = item.split("=", 1)
+        fields[k.strip()] = v.strip()
+    return fields
+
+
+def _parse_coord(cstr):
+    parts = cstr.replace(";", ",").split(",")
+    if len(parts) != 2:
+        raise ValueError(f"Coordenada inválida '{cstr}'. Use X,Y (ex: 150.5,50.1).")
+    return [float(parts[0].strip()), float(parts[1].strip())]
+
+
+def _connect(quiet=True):
+    from eberick_agent.core.driver import EberickDriver
+    return EberickDriver().connect(quiet=quiet)
+
+
+# ------------------------------------------------------------------
+# Live Eberick Commands
+# ------------------------------------------------------------------
+
+def cmd_status(args):
+    drv = _connect(quiet=True)
+    tabs = [nm for nm, _ in drv.list_croqui_tabs()]
+    dlgs = [{"hwnd": h, "title": t, "class": c} for h, t, c in drv.list_dialogs()]
+    tree = drv.read_edificacao_tree()
+    info = {
+        "pid": drv.pid,
+        "window_title": drv.get_window_title(),
+        "project_open": drv.is_project_open(),
+        "project_name": drv.get_project_name(),
+        "prompt": drv.get_prompt(),
+        "croqui_tabs": tabs,
+        "open_dialogs": dlgs,
+        "edificacao_nodes": len(tree),
+    }
+    if args.json:
+        _out(info, True)
+    else:
+        print(f"Eberick PID     : {info['pid']}")
+        print(f"Projeto aberto  : {info['project_name'] or '(nenhum)'}")
+        print(f"Prompt rodapé   : '{info['prompt']}'")
+        print(f"Abas abertas    : {info['croqui_tabs']}")
+        print(f"Diálogos abertos: {[d['title'] for d in dlgs]}")
+        print(f"Árvore Edif.    : {info['edificacao_nodes']} nós")
+
+
+def cmd_tree(args):
+    drv = _connect(quiet=True)
+    drv.ensure_project_open()
+    tree = drv.read_edificacao_tree()
+    if args.json:
+        _out(tree, True)
+    else:
+        for n in tree:
+            print("  " * n["depth"] + f"- {n['text']}")
+
+
+def cmd_tabs(args):
+    drv = _connect(quiet=True)
+    tabs = [nm for nm, _ in drv.list_croqui_tabs()]
+    _out(tabs, True if args.json else False)
+
+
+def cmd_croqui_open(args):
+    drv = _connect(quiet=True)
+    opened = drv.open_pavimento_croqui(args.pavimento)
+    res = {"requested": args.pavimento, "active_tab": opened, "prompt": drv.get_prompt()}
+    _out(res, True if args.json else False)
+
+
+def cmd_project_open(args):
+    drv = _connect(quiet=True)
+    name = drv.open_project(os.path.abspath(args.prj_path))
+    _out({"opened_project": name, "path": os.path.abspath(args.prj_path)}, True if args.json else False)
+
+
+def _parse_floor_specs(floor_list):
+    """
+    Parse repeatable --floor entries (bottom-to-top):
+      'Nome:Altura[:Repeticoes]'   e.g. 'Baldrame:150:1' or 'Pavimento Tipo:300:3'
+      'Nome:@Nivel[:Repeticoes]'   e.g. 'Térreo:@300:1'
+    """
+    if not floor_list:
+        return None
+    out = []
+    for raw in floor_list:
+        parts = [p.strip() for p in raw.split(":")]
+        if len(parts) < 2:
+            raise ValueError(f"Formato inválido em --floor '{raw}'. Use 'Nome:Altura[:Repetições]' ou 'Nome:@Nível[:Repetições]'.")
+        fl = {"name": parts[0], "repetitions": int(parts[2]) if len(parts) >= 3 and parts[2] else 1}
+        val_tok = parts[1]
+        if val_tok.startswith("@"):
+            fl["level_cm"] = float(val_tok[1:].replace(",", "."))
+        else:
+            fl["height_cm"] = float(val_tok.replace(",", "."))
+        out.append(fl)
+    return out
+
+
+def cmd_project_new(args):
+    drv = _connect(quiet=True)
+    res = drv.new_project(
+        name=args.name,
+        directory=args.dir,
+        modelo=args.modelo,
+        empreendimento=args.empreendimento,
+        tipo=args.tipo,
+        categoria=args.categoria,
+        iniciativa=args.iniciativa,
+        endereco=args.endereco,
+        pais=args.pais,
+        estado=args.estado,
+        municipio=args.municipio,
+        floors=_parse_floor_specs(args.floor),
+        nivel_solo_cm=args.nivel_solo,
+        save_current=args.save_current,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+# ------------------------------------------------------------------
+# Edificação — Floor, Building & CRQ Import/Export Commands
+# ------------------------------------------------------------------
+
+def cmd_floors_list(args):
+    drv = _connect(quiet=True)
+    info = drv.list_floors()
+    if args.json:
+        _out(info, True)
+    else:
+        print(f"Projeto      : {info['projeto']}")
+        print(f"Nível do solo: {info['nivel_solo_cm']} cm\n")
+        print(f"{'Pavimento':22s} | {'Altura (cm)':>12s} | {'Nível (cm)':>12s}")
+        print("-" * 52)
+        for f in info["pavimentos"]:
+            print(f"{f['nome']:22s} | {f['altura_cm']:12.2f} | {f['nivel_cm']:12.2f}")
+
+
+def cmd_floors_building(args):
+    drv = _connect(quiet=True)
+    info = drv.get_building_properties()
+    _out(info, True if args.json else False)
+
+
+def cmd_floors_location(args):
+    drv = _connect(quiet=True)
+    info = drv.inspect_location_3d()
+    _out(info, True if args.json else False)
+
+
+def cmd_floors_add(args):
+    drv = _connect(quiet=True)
+    pos = "below" if args.below else "above"
+    res = drv.add_floor(
+        ref_floor=args.ref_floor,
+        position=pos,
+        name=args.name,
+        height_cm=args.height,
+        repetitions=args.repetitions,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_floors_edit(args):
+    drv = _connect(quiet=True)
+    res = drv.edit_floor(
+        floor_name=args.floor,
+        new_name=args.name,
+        height_cm=args.height,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_floors_intermediate(args):
+    drv = _connect(quiet=True)
+    res = drv.add_intermediate_level(
+        floor_name=args.floor,
+        height_cm=args.height,
+        copy_mode=args.copy,
+        copy_drawing=not args.no_drawing,
+        copy_starting_pillars=args.copy_starting_pillars,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_floors_copy(args):
+    drv = _connect(quiet=True)
+    res = drv.copy_croqui(
+        source_floor=args.source_floor,
+        dest_floors=args.to,
+        copy_mode=args.mode,
+        copy_drawing=args.drawing,
+        keep_pillar_data=args.keep_pillars,
+        intermediate=args.intermediate,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_floors_import_crq(args):
+    drv = _connect(quiet=True)
+    res = drv.import_croqui(args.floor, args.crq_path, apply=not args.dry_run)
+    _out(res, True if args.json else False)
+
+
+def cmd_floors_export_crq(args):
+    drv = _connect(quiet=True)
+    res = drv.export_croqui(args.floor, args.crq_path, apply=not args.dry_run)
+    _out(res, True if args.json else False)
+
+
+def _parse_segment(seg_str):
+    if not seg_str:
+        return None
+    parts = seg_str.split(":")
+    if len(parts) != 2:
+        raise ValueError(f"Segmento inválido '{seg_str}'. Use 'X1,Y1:X2,Y2' (ex: '15,207.5:15,7.5').")
+    return (_parse_coord(parts[0]), _parse_coord(parts[1]))
+
+
+def cmd_stair_launch(args):
+    drv = _connect(quiet=True)
+    res = drv.launch_stair_flight(
+        floor_top=args.floor_top,
+        stair_name=args.stair,
+        pt_apoio=_parse_coord(args.apoio),
+        pt_lat1=_parse_coord(args.lat1) if args.lat1 else None,
+        pt_lat2=_parse_coord(args.lat2) if args.lat2 else None,
+        pt_base=_parse_coord(args.base),
+        floor_base=args.floor_base,
+        create_stair=args.create,
+        flight_name=args.flight_name,
+        grupo=args.grupo,
+        tipo=args.tipo,
+        espessura=args.espessura,
+        piso=args.piso,
+        espelho=args.espelho,
+        primeira_face=args.primeira_face,
+        revestimento=args.revestimento,
+        acidental=args.acidental,
+        clear_extra=args.clear_extra,
+        clear_temp=args.clear_temp,
+        lateral_width=args.lateral_width,
+        adjust_steps=not args.no_adjust,
+        guide_lat1=_parse_segment(args.guide_lat1),
+        guide_lat2=_parse_segment(args.guide_lat2),
+        cleanup_guides=not args.keep_guides,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_stair_landing(args):
+    drv = _connect(quiet=True)
+    res = drv.launch_stair_landing(
+        floor=args.floor,
+        stair_name=args.stair,
+        pt_interior=_parse_coord(args.point),
+        landing_name=args.name,
+        grupo=args.grupo,
+        espessura=args.espessura,
+        elevacao=args.elevacao,
+        revestimento=args.revestimento,
+        acidental=args.acidental,
+        clear_extra=args.clear_extra,
+        clear_temp=args.clear_temp,
+        create_stair=args.create,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_crq_beams(args):
+    from eberick_agent.core.crq_parser import parse_crq_beams
+    res = parse_crq_beams(args.crq_path)
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"Vigas/trechos com eixos geométricos reais ({len(res['beams'])} trechos):")
+        for b in res["beams"]:
+            print(f"  {b['beam']:6s} trecho {b['trecho_id']:3s} ({b['from_node']}->{b['to_node']}): {b['start']} -> {b['end']} | MID={b['midpoint']} | {b['bw']:.0f}x{b['h']:.0f}")
+
+
+def cmd_ifc_list(args):
+    drv = _connect(quiet=True)
+    res = drv.list_ifc_models()
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_link(args):
+    drv = _connect(quiet=True)
+    res = drv.link_ifc(args.ifc_path, apply=not args.dry_run)
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_options(args):
+    drv = _connect(quiet=True)
+    res = drv.get_ifc_options()
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_export(args):
+    drv = _connect(quiet=True)
+    res = drv.export_ifc(
+        name=args.name,
+        destination_dir=args.dir,
+        fmt=args.format,
+        profile=args.profile,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_cut_plane(args):
+    drv = _connect(quiet=True)
+    cut_overrides = None
+    if args.cut:
+        cut_overrides = {}
+        for spec in args.cut:
+            parts = [p.strip() for p in spec.split(":")]
+            if len(parts) < 2:
+                raise ValueError(f"Formato inválido para --cut '{spec}'. Use 'Pavimento:Sup[:Inf]' (ex: 'Baldrame:150:-30' ou '*:150:-25').")
+            fl = parts[0]
+            ov = {}
+            if parts[1] != "":
+                ov["sup"] = float(parts[1].replace(",", "."))
+            if len(parts) >= 3 and parts[2] != "":
+                ov["inf"] = float(parts[2].replace(",", "."))
+            cut_overrides[fl] = ov
+
+    res = drv.ifc_cut_plane(
+        model_name=args.model,
+        scope=args.scope,
+        groups=args.group,
+        exclude_groups=args.exclude_group,
+        floors=args.floor,
+        cut_overrides=cut_overrides,
+        inspect_only=args.inspect,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def _parse_coord_2_or_3(s):
+    parts = [p.strip() for p in s.split(",")]
+    if len(parts) not in (2, 3):
+        raise ValueError(f"Coordenada inválida '{s}'. Use 'X,Y' ou 'X,Y,Z' (ex: '400,100' ou '400,100,0').")
+    return tuple(float(p.replace(",", ".")) for p in parts)
+
+
+def cmd_ifc_align(args):
+    drv = _connect(quiet=True)
+    res = drv.align_ifc(
+        model_name=args.model,
+        dx=args.dx,
+        dy=args.dy,
+        dz=args.dz,
+        angle=args.angle,
+        positioning=args.positioning,
+        from_ifc=_parse_coord_2_or_3(args.from_ifc) if args.from_ifc else None,
+        to_struct=_parse_coord_2_or_3(args.to_struct) if args.to_struct else None,
+        from_ifc2=_parse_coord_2_or_3(args.from_ifc2) if args.from_ifc2 else None,
+        to_struct2=_parse_coord_2_or_3(args.to_struct2) if args.to_struct2 else None,
+        reset=args.reset,
+        inspect_only=args.inspect,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_inspect(args):
+    from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+    an = IFCAnalyzer(args.ifc_path)
+    res = an.inspect_summary()
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"=== IFC: {os.path.basename(res['file'])} ({res['file_size_mb']} MB) ===")
+        print(f"Schema: {res['schema']} | Unidade: {res['length_unit']} | Projeto: {res['project']} | Edificação: {res['building']}")
+        print(f"\nPavimentos ({len(res['storeys'])}):")
+        for s in res["storeys"]:
+            c = s["counts"]
+            hd = f"pé-direito={s['height_to_next_cm']}cm" if s["height_to_next_cm"] else "topo"
+            print(f"  - {s['name']:18s} | Z={s['elevation_cm']:7.1f}cm ({s['elevation_m']:6.3f}m) | {hd:18s} | paredes={c['walls']} lajes={c['slabs']} vigas={c['beams']} pilares={c['columns']} portas={c['doors']} janelas={c['windows']} escadas={c['stairs']}")
+        print("\nTop classes IFC:")
+        for k, v in list(res["element_counts"].items())[:15]:
+            print(f"  {k:28s}: {v}")
+
+
+def cmd_ifc_storeys(args):
+    from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+    an = IFCAnalyzer(args.ifc_path)
+    storeys = an.get_storeys()
+    res = {"file": os.path.abspath(args.ifc_path), "storeys": storeys}
+    if args.json:
+        _out(res, True)
+    else:
+        for s in storeys:
+            hd = f"{s['height_to_next_cm']:.1f}cm" if s["height_to_next_cm"] else "-"
+            print(f"{s['index']+1}. {s['name']:18s} | Z={s['elevation_cm']:7.1f}cm ({s['elevation_m']:6.3f}m) | H_prox={hd:8s} | {s['counts']}")
+
+
+def cmd_ifc_elements(args):
+    from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+    an = IFCAnalyzer(args.ifc_path)
+    t = args.type.lower()
+    if t == "all":
+        res = an.extract_storey_plan_data(storey=args.storey, min_wall_thickness_cm=args.min_wall_thickness)
+    elif t == "walls":
+        items = an.extract_walls(storey=args.storey, min_thickness_cm=args.min_wall_thickness)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(items), "walls": items}
+    elif t == "slabs":
+        items = an.extract_slabs(storey=args.storey)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(items), "slabs": items}
+    elif t in ("beams", "columns"):
+        bc = an.extract_beams_and_columns(storey=args.storey)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(bc[t]), t: bc[t]}
+    elif t == "stairs":
+        items = an.extract_stairs(storey=args.storey)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(items), "stairs": items}
+    elif t == "openings":
+        items = an.extract_openings_standalone(storey=args.storey)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(items), "openings": items}
+    elif t == "spaces":
+        items = an.extract_spaces(storey=args.storey)
+        res = {"file": an.ifc_path, "storey": args.storey, "count": len(items), "spaces": items}
+    else:
+        raise ValueError(f"Tipo inválido: {args.type}")
+
+    if args.out_json:
+        outp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(outp) or ".", exist_ok=True)
+        with open(outp, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=2)
+        res = {"saved_json": outp, "counts": res.get("counts") or {"count": res.get("count")}}
+    _out(res, True if args.json else False)
+
+
+def cmd_ifc_plan(args):
+    from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+    an = IFCAnalyzer(args.ifc_path)
+    data = an.extract_storey_plan_data(storey=args.storey, min_wall_thickness_cm=args.min_wall_thickness)
+    out = {"file": an.ifc_path, "storey": args.storey, "counts": data["counts"], "bbox_cm": data["bbox_cm"]}
+
+    if args.out_dxf:
+        out["dxf"] = an.export_floor_plan_dxf(
+            args.out_dxf,
+            storey=args.storey,
+            min_wall_thickness_cm=args.min_wall_thickness,
+            unit=args.unit,
+            origin_zero=args.origin_zero,
+            include_axes=(not args.no_axes),
+            include_labels=args.labels,
+            plan_data=data,
+        )
+    if args.out_png:
+        out["png"] = an.export_floor_plan_png(
+            args.out_png,
+            storey=args.storey,
+            min_wall_thickness_cm=args.min_wall_thickness,
+            plan_data=data,
+        )
+    if args.out_json:
+        outp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(outp) or ".", exist_ok=True)
+        with open(outp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        out["json"] = outp
+    _out(out, True if args.json else False)
+
+
+# ------------------------------------------------------------------
+# Desenho (Planta de arquitetura sob Croqui -> Forma -> Desenho)
+# ------------------------------------------------------------------
+
+def cmd_desenho_open(args):
+    drv = _connect(quiet=True)
+    tab = drv.open_pavimento_desenho(args.floor)
+    _out({"floor": args.floor, "active_tab": tab, "prompt": drv.get_prompt()}, True if args.json else False)
+
+
+def cmd_desenho_import_dxf(args):
+    drv = _connect(quiet=True)
+    origin_xy = _parse_coord(args.origin) if args.origin else None
+    res = drv.import_dxf_to_desenho(
+        floor_name=args.floor,
+        dxf_path=args.dxf_path,
+        scale_mode=args.scale_mode,
+        orig_scale=args.orig_scale,
+        orig_unit=args.orig_unit,
+        layer_mode=args.layer_mode,
+        target_layer=args.layer,
+        import_hatches=args.hatches,
+        origin_xy=origin_xy,
+        apply=(not args.dry_run),
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_desenho_origin(args):
+    drv = _connect(quiet=True)
+    res = drv.set_desenho_origin(args.floor, args.x, args.y)
+    _out(res, True if args.json else False)
+
+
+def cmd_desenho_from_ifc(args):
+    from eberick_agent.core.ifc_analyzer import IFCAnalyzer
+    an = IFCAnalyzer(args.ifc_path)
+    st_ifc = args.storey or args.floor
+    data = an.extract_storey_plan_data(storey=st_ifc, min_wall_thickness_cm=args.min_wall_thickness)
+    if args.out_dxf:
+        dxf_path = os.path.abspath(args.out_dxf)
+    else:
+        slug = "".join(c if c.isalnum() else "_" for c in st_ifc).strip("_") or "planta"
+        dxf_path = os.path.join(os.path.dirname(os.path.abspath(args.ifc_path)), f"planta_{slug}.dxf")
+    dxf_info = an.export_floor_plan_dxf(
+        dxf_path,
+        storey=st_ifc,
+        min_wall_thickness_cm=args.min_wall_thickness,
+        unit="cm",
+        origin_zero=args.origin_zero,
+        include_axes=(not args.no_axes),
+        include_labels=args.labels,
+        plan_data=data,
+    )
+    png_info = None
+    if args.out_png:
+        png_info = an.export_floor_plan_png(args.out_png, storey=st_ifc, min_wall_thickness_cm=args.min_wall_thickness, plan_data=data)
+
+    drv = _connect(quiet=True)
+    origin_xy = _parse_coord(args.origin) if args.origin else None
+    imp_res = drv.import_dxf_to_desenho(
+        floor_name=args.floor,
+        dxf_path=dxf_path,
+        scale_mode="auto",
+        orig_scale="1:1",
+        orig_unit="Centímetros",
+        layer_mode=args.layer_mode,
+        target_layer=args.layer,
+        import_hatches=False,
+        origin_xy=origin_xy,
+        apply=(not args.dry_run),
+    )
+    _out({"ifc_extract": dxf_info, "png": png_info, "eberick_import": imp_res}, True if args.json else False)
+
+
+def cmd_run_cad(args):
+    drv = _connect(quiet=True)
+    fields = _parse_kv_list(args.set) if args.set else None
+    steps = []
+    for c in args.coord or []:
+        steps.append({"coord": _parse_coord(c)})
+    for t in args.text or []:
+        steps.append({"text": t})
+    if args.enter:
+        steps.append({"enter": True})
+
+    # If user didn't pass --set/--coord/--confirm, just execute command and inspect what opened
+    if fields is None and not steps and not args.confirm:
+        drv.ensure_project_open()
+        if not args.keep_open:
+            drv.cancel_all()
+        before = {h for h, _, _ in drv.list_dialogs()}
+        drv.send_command(args.comando, wait_after=0.5)
+        new_dlgs = [(h, t, c) for h, t, c in drv.list_dialogs() if h not in before]
+        res = {
+            "command": args.comando,
+            "prompt": drv.get_prompt(),
+            "dialog": None,
+        }
+        if new_dlgs:
+            dh, dt, _ = new_dlgs[0]
+            sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
+            sc.pop("_subdialog_btn_hwnds", None)
+            res["dialog"] = {"title": dt, "controls_count": len(sc["controls"]), "controls": sc["controls"]}
+            if args.cancel:
+                drv.close_dialog(dh)
+        elif args.cancel:
+            drv.cancel_all()
+        _out(res, True if args.json else False)
+        return
+
+    res = drv.run_cad_sequence(
+        args.comando,
+        steps=steps,
+        dialog_fields=fields if (fields is not None or args.confirm) else None,
+        dialog_tab=args.tab,
+        confirm_dialog=(args.confirm or bool(steps)),
+        cancel_at_end=args.cancel,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_workflow(args):
+    with open(args.workflow_json, "r", encoding="utf-8") as f:
+        wf = json.load(f)
+    drv = _connect(quiet=True)
+    if wf.get("project") and not drv.is_project_open():
+        drv.open_project(wf["project"])
+    drv.ensure_project_open()
+    if wf.get("pavimento"):
+        drv.open_pavimento_croqui(wf["pavimento"])
+
+    results = []
+    for idx, act in enumerate(wf.get("actions", []), 1):
+        if "pavimento" in act:
+            tab = drv.open_pavimento_croqui(act["pavimento"])
+            results.append({"action_index": idx, "type": "open_croqui", "active_tab": tab})
+        elif "command" in act:
+            r = drv.run_cad_sequence(
+                act["command"],
+                steps=act.get("steps", []),
+                dialog_fields=act.get("dialog_fields"),
+                dialog_tab=act.get("dialog_tab"),
+                cancel_at_end=act.get("cancel_at_end", False),
+            )
+            r["action_index"] = idx
+            results.append(r)
+        elif "config" in act:
+            cfg = act["config"]
+            dh, dt, _ = drv.open_config_dialog(cfg["grupo"], cfg["item"])
+            applied = drv.fill_dialog(dh, cfg.get("fields", {}), tab=cfg.get("tab"), confirm=cfg.get("apply", False))
+            if not cfg.get("apply", False):
+                drv.close_dialog(dh)
+            results.append({"action_index": idx, "type": "config", "dialog": dt, "applied": applied})
+    _out({"workflow": args.workflow_json, "results": results}, True if args.json else False)
+
+
+def cmd_dialog_inspect(args):
+    drv = _connect(quiet=True)
+    dlgs = drv.list_dialogs()
+    if not dlgs:
+        _out({"open_dialogs": []}, True if args.json else False)
+        return
+    dh, dt, dc = dlgs[0]
+    sc = drv.dump_dialog_schema(dh, crawl_tabs=args.all_tabs)
+    sc.pop("_subdialog_btn_hwnds", None)
+    _out(sc, True if args.json else False)
+
+
+def cmd_dialog_fill(args):
+    drv = _connect(quiet=True)
+    dlgs = drv.list_dialogs()
+    if not dlgs:
+        raise RuntimeError("Nenhum diálogo aberto no Eberick no momento.")
+    dh, dt, _ = dlgs[0]
+    fields = _parse_kv_list(args.set)
+    applied = drv.fill_dialog(dh, fields, tab=args.tab, confirm=args.confirm)
+    if args.cancel and not args.confirm:
+        drv.close_dialog(dh)
+    _out({"dialog": dt, "applied": applied}, True if args.json else False)
+
+
+def cmd_dialog_cancel(args):
+    drv = _connect(quiet=True)
+    drv.cancel_all()
+    _out({"status": "cancelled", "prompt": drv.get_prompt(), "open_dialogs": drv.list_dialogs()}, True if args.json else False)
+
+
+def cmd_config_get(args):
+    drv = _connect(quiet=True)
+    dh, dt, _ = drv.open_config_dialog(args.grupo, args.item)
+    try:
+        if args.tab:
+            selected_tab = drv.select_dialog_tab(dh, args.tab)
+            sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
+            sc["selected_tab"] = selected_tab
+        else:
+            sc = drv.dump_dialog_schema(dh, crawl_tabs=args.all_tabs)
+        sc.pop("_subdialog_btn_hwnds", None)
+    finally:
+        drv.close_dialog(dh)
+    _out(sc, True if args.json else False)
+
+
+def cmd_config_set(args):
+    drv = _connect(quiet=True)
+    fields = _parse_kv_list(args.set)
+    dh, dt, _ = drv.open_config_dialog(args.grupo, args.item)
+    applied = drv.fill_dialog(dh, fields, tab=args.tab, confirm=args.apply)
+    if not args.apply:
+        drv.close_dialog(dh)
+    _out({
+        "grupo": args.grupo,
+        "item": args.item,
+        "dialog": dt,
+        "applied_mode": "OK (salvo)" if args.apply else "dry-run (fechado com Cancelar; passe --apply para salvar)",
+        "fields": applied,
+    }, True if args.json else False)
+
+
+# ------------------------------------------------------------------
+# Offline Schema Lookup Commands (zero Eberick interaction!)
+# ------------------------------------------------------------------
+
+def _load_schema(filename):
+    path = os.path.join(SCHEMAS_DIR, filename)
+    if not os.path.exists(path):
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def cmd_schema_search(args):
+    q = args.query.strip().lower()
+    dialogs = _load_schema("dialogs_schema.json").get("comandos", [])
+    configs = _load_schema("configs_schema.json").get("configuracoes", [])
+    native = _load_schema("comandos_nativos_eberick.json").get("comandos", [])
+
+    matches_cmds = []
+    for c in dialogs:
+        hay = f"{c.get('categoria','')} {c.get('comando','')} {c.get('descricao','')} {c.get('prompt_rodape','')} {(c.get('dialogo') or {}).get('title','')}".lower()
+        if q in hay:
+            matches_cmds.append({
+                "comando": c["comando"],
+                "categoria": c["categoria"],
+                "descricao": c["descricao"],
+                "tipo": c["tipo_resposta"],
+                "dialogo": (c.get("dialogo") or {}).get("title"),
+                "prompt": c.get("prompt_rodape"),
+            })
+
+    matches_cfgs = []
+    for cfg in configs:
+        dlg = cfg.get("dialogo") or {}
+        tab_names = [t.get("name", "") for t in dlg.get("tabs", [])]
+        sub_names = [s.get("dialogo", {}).get("title", "") for s in dlg.get("subdialogos", [])]
+        for t in dlg.get("tabs", []):
+            sub_names.extend([s.get("dialogo", {}).get("title", "") for s in t.get("subdialogos", [])])
+        hay = f"{cfg.get('grupo','')} {cfg.get('item','')} {dlg.get('title','')} {' '.join(tab_names)} {' '.join(sub_names)}".lower()
+        if q in hay:
+            matches_cfgs.append({
+                "grupo": cfg["grupo"],
+                "item": cfg["item"],
+                "dialogo": dlg.get("title"),
+                "abas": tab_names,
+                "subdialogos_count": len(sub_names),
+            })
+
+    matches_native = [
+        {"categoria": n["categoria"], "comando": n["comando"], "linha_de_comando": n["linha_de_comando"], "abreviatura": n.get("abreviatura", "")}
+        for n in native
+        if q in f"{n.get('categoria','')} {n.get('comando','')} {n.get('linha_de_comando','')}".lower()
+    ]
+
+    res = {
+        "query": args.query,
+        "comandos_mapeados": matches_cmds[:25],
+        "configuracoes_mapeadas": matches_cfgs[:25],
+        "comandos_nativos_total": len(matches_native),
+    }
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"=== Busca offline por '{args.query}' ===")
+        print(f"\nComandos CAD ({len(matches_cmds)}):")
+        for m in matches_cmds[:20]:
+            extra = f"Diálogo '{m['dialogo']}'" if m["dialogo"] else f"Prompt '{m['prompt']}'"
+            print(f"  - {m['comando']:18s} [{m['categoria']}] {m['descricao']} -> {extra}")
+        print(f"\nConfigurações ({len(matches_cfgs)}):")
+        for m in matches_cfgs[:20]:
+            tinfo = f" abas={m['abas']}" if m["abas"] else ""
+            print(f"  - [{m['grupo']}] {m['item']:30s} -> '{m['dialogo']}'{tinfo}")
+
+
+def _summarize_controls(controls):
+    out = []
+    for c in controls:
+        clsl = (c.get("class") or "").lower()
+        if clsl == "edit":
+            out.append({"id": c["id"], "type": "Edit", "label": c.get("label", ""), "default": c.get("value", "")})
+        elif clsl == "combobox":
+            out.append({"id": c["id"], "type": "ComboBox", "label": c.get("label", ""), "items": c.get("items", [])})
+        elif clsl == "button" and c.get("subtype") in ("CheckBox", "AutoCheckBox", "RadioButton", "AutoRadioButton"):
+            out.append({"id": c["id"], "type": c["subtype"], "text": c.get("text", ""), "checked": c.get("checked")})
+    return out
+
+
+def cmd_schema_show(args):
+    q = args.target.strip().lower()
+    dialogs = _load_schema("dialogs_schema.json").get("comandos", [])
+    configs = _load_schema("configs_schema.json").get("configuracoes", [])
+
+    # Exact match on CAD command first
+    for c in dialogs:
+        if c["comando"].lower() == q or q == c["descricao"].lower():
+            dlg = c.get("dialogo")
+            res = {
+                "source": "dialogs_schema.json",
+                "comando": c["comando"],
+                "categoria": c["categoria"],
+                "descricao": c["descricao"],
+                "tipo_resposta": c["tipo_resposta"],
+                "prompt_rodape": c.get("prompt_rodape"),
+            }
+            if dlg:
+                res["dialogo"] = dlg.get("title")
+                res["fields"] = _summarize_controls(dlg.get("controls", []))
+                if dlg.get("tabs"):
+                    res["tabs"] = [{"name": t["name"], "fields": _summarize_controls(t.get("controls", []))} for t in dlg["tabs"]]
+                if c.get("subdialogos"):
+                    res["subdialogos"] = [
+                        {"trigger": s["trigger_button"], "title": s["dialogo"].get("title"), "fields": _summarize_controls(s["dialogo"].get("controls", []))}
+                        for s in c["subdialogos"]
+                    ]
+            _out(res, True if args.json else False)
+            return
+
+    # Match on Config item
+    for cfg in configs:
+        item_clean = cfg["item"].lower().rstrip(".")
+        if q == item_clean or q in item_clean:
+            dlg = cfg.get("dialogo") or {}
+            res = {
+                "source": "configs_schema.json",
+                "grupo": cfg["grupo"],
+                "item": cfg["item"],
+                "dialogo": dlg.get("title"),
+                "fields": _summarize_controls(dlg.get("controls", [])),
+                "tabs": [],
+                "subdialogos": [],
+            }
+            for t in dlg.get("tabs", []):
+                if args.tab and args.tab.lower() not in t["name"].lower():
+                    continue
+                res["tabs"].append({
+                    "name": t["name"],
+                    "fields": _summarize_controls(t.get("controls", [])),
+                    "subdialogos": [s["dialogo"].get("title") for s in t.get("subdialogos", [])],
+                })
+            for s in dlg.get("subdialogos", []):
+                res["subdialogos"].append({
+                    "trigger": s["trigger_button"],
+                    "context": s.get("context_label", ""),
+                    "title": s["dialogo"].get("title"),
+                    "fields_count": len(_summarize_controls(s["dialogo"].get("controls", []))),
+                })
+            _out(res, True if args.json else False)
+            return
+
+    raise SystemExit(f"Alvo '{args.target}' não encontrado nos schemas. Use: eberick schema search <termo>")
+
+
+def build_parser():
+    p = argparse.ArgumentParser(prog="eberick", description="CLI oficial da ponte para AltoQi Eberick 2026")
+    p.add_argument("--json", action="store_true", help="Saída estruturada em JSON (ideal para IA/scripts)")
+    sub = p.add_subparsers(dest="subcmd", required=True)
+
+    # status / tree / tabs
+    sub.add_parser("status", help="Exibe estado atual do Eberick (projeto, prompt, abas, diálogos)").set_defaults(func=cmd_status)
+    sub.add_parser("tree", help="Lista a árvore 'Edificação' do projeto aberto").set_defaults(func=cmd_tree)
+    sub.add_parser("tabs", help="Lista abas de croqui/desenho abertas").set_defaults(func=cmd_tabs)
+
+    # croqui
+    p_crq = sub.add_parser("croqui", help="Navegação de croquis de pavimentos")
+    sp_crq = p_crq.add_subparsers(dest="croqui_cmd", required=True)
+    p_co = sp_crq.add_parser("open", help="Abre ou ativa o croqui de um pavimento (ex: 'Laje 1')")
+    p_co.add_argument("pavimento", help="Nome do pavimento na árvore Edificação")
+    p_co.set_defaults(func=cmd_croqui_open)
+
+    # project
+    p_prj = sub.add_parser("project", help="Operações com projeto .prj (abrir / criar nova edificação)")
+    sp_prj = p_prj.add_subparsers(dest="prj_cmd", required=True)
+    p_po = sp_prj.add_parser("open", help="Abre um arquivo .prj quando nenhum projeto está aberto")
+    p_po.add_argument("prj_path", help="Caminho para o arquivo .prj")
+    p_po.set_defaults(func=cmd_project_open)
+
+    p_pn = sp_prj.add_parser("new", help="Cria uma nova edificação (assistente 3 passos; apenas --name é obrigatório)")
+    p_pn.add_argument("name", help="Nome do novo projeto (único campo obrigatório)")
+    p_pn.add_argument("--dir", help="Diretório onde salvar a edificação (padrão: pasta atual do Eberick)")
+    p_pn.add_argument("--modelo", help="Critérios de projeto ('último' ou 'inicial')")
+    p_pn.add_argument("--empreendimento", help="Nome do empreendimento (padrão: mesmo nome do projeto)")
+    p_pn.add_argument("--tipo", default="Residencial", help="Tipo (padrão: Residencial)")
+    p_pn.add_argument("--categoria", default="Multifamiliar/Condomínios", help="Categoria (padrão: Multifamiliar/Condomínios)")
+    p_pn.add_argument("--iniciativa", default="Privada", help="Iniciativa (padrão: Privada)")
+    p_pn.add_argument("--endereco", default="", help="Endereço (opcional; padrão: vazio)")
+    p_pn.add_argument("--pais", default="Brasil", help="País (padrão: Brasil)")
+    p_pn.add_argument("--estado", default="Acre (AC)", help="Estado no formato 'Estado (XX)' (padrão: Acre (AC))")
+    p_pn.add_argument("--municipio", default="Acrelândia", help="Município (padrão: Acrelândia)")
+    p_pn.add_argument(
+        "--floor",
+        action="append",
+        help="Define pavimentos de baixo para cima: 'Nome:Altura[:Repetições]' ou 'Nome:@Nível[:Repetições]' (repetível; padrão: pavimento inicial do Eberick)",
+    )
+    p_pn.add_argument("--nivel-solo", type=float, default=None, help="Nível do solo em cm (opcional)")
+    p_pn.add_argument("--save-current", action="store_true", help="Responder 'Sim' se o Eberick perguntar para salvar o projeto atual")
+    p_pn.add_argument("--apply", action="store_true", help="Clicar em OK no Passo 3 e criar o projeto (sem --apply faz dry-run)")
+    p_pn.set_defaults(func=cmd_project_new)
+
+    # floors (Edificação management!)
+    p_fl = sub.add_parser("floors", help="Gerencia pavimentos, níveis, níveis intermediários, cópia e importar/exportar CRQ")
+    sp_fl = p_fl.add_subparsers(dest="floors_cmd", required=True)
+
+    sp_fl.add_parser("list", help="Lista todos os pavimentos, alturas, níveis e nível do solo").set_defaults(func=cmd_floors_list)
+    sp_fl.add_parser("building", help="Lê metadados de 'Propriedades da edificação'").set_defaults(func=cmd_floors_building)
+    sp_fl.add_parser("location", help="Inspeciona o diálogo 'Localização' (deslocamento 3D global)").set_defaults(func=cmd_floors_location)
+
+    p_fa = sp_fl.add_parser("add", help="Insere novo pavimento acima ou abaixo de um pavimento existente (dry-run sem --apply)")
+    p_fa.add_argument("ref_floor", help="Pavimento de referência (ex: 'Laje 2', 'Baldrame')")
+    grp_pos = p_fa.add_mutually_exclusive_group()
+    grp_pos.add_argument("--above", action="store_true", help="Inserir acima do pavimento de referência (padrão)")
+    grp_pos.add_argument("--below", action="store_true", help="Inserir abaixo do pavimento de referência")
+    p_fa.add_argument("--name", required=True, help="Nome do novo pavimento (ex: 'Laje 3', 'Subsolo')")
+    p_fa.add_argument("--height", type=float, default=300, help="Altura (pé-direito) em cm (padrão: 300)")
+    p_fa.add_argument("--repetitions", type=int, default=1, help="Repetições (padrão: 1)")
+    p_fa.add_argument("--apply", action="store_true", help="Confirmar com OK (sem --apply faz dry-run)")
+    p_fa.set_defaults(func=cmd_floors_add)
+
+    p_fe = sp_fl.add_parser("edit", help="Altera nome ou altura de um pavimento existente (dry-run sem --apply)")
+    p_fe.add_argument("floor", help="Nome do pavimento a editar")
+    p_fe.add_argument("--name", help="Novo nome")
+    p_fe.add_argument("--height", type=float, help="Nova altura em cm")
+    p_fe.add_argument("--apply", action="store_true", help="Confirmar com OK")
+    p_fe.set_defaults(func=cmd_floors_edit)
+
+    p_fi = sp_fl.add_parser("intermediate", help="Insere nível intermediário em um pavimento (Altura = distância abaixo do pavimento superior; ex: 150 cm em pé-direito de 200 cm fica 50 cm acima do pavimento inferior)")
+    p_fi.add_argument("floor", help="Pavimento superior onde lançar o nível intermediário (ex: 'Laje 3')")
+    p_fi.add_argument("--height", type=float, required=True, help="Distância em cm abaixo do pavimento superior (ex: 150 -> fica a H_pav - 150 acima do pavimento inferior)")
+    p_fi.add_argument("--copy", default="pilares", choices=["pilares", "pilares_vigas"], help="O que copiar para o nível intermediário")
+    p_fi.add_argument("--no-drawing", action="store_true", help="Não copiar elementos gráficos (desenho)")
+    p_fi.add_argument("--copy-starting-pillars", action="store_true", help="Responder 'Sim' se houver pilares nascendo no pavimento (padrão: 'Não')")
+    p_fi.add_argument("--apply", action="store_true", help="Confirmar com OK")
+    p_fi.set_defaults(func=cmd_floors_intermediate)
+
+    p_fc = sp_fl.add_parser("copy", help="Copia croqui (ou níveis intermediários) para outros pavimentos (dry-run sem --apply)")
+    p_fc.add_argument("source_floor", help="Pavimento de origem")
+    p_fc.add_argument("--to", action="append", required=True, help="Pavimento de destino (repetível)")
+    p_fc.add_argument("--mode", default="toda", choices=["toda", "pilares", "pilares_vigas"], help="Escopo da cópia")
+    p_fc.add_argument("--drawing", action="store_true", help="Copiar elementos gráficos (desenho)")
+    p_fc.add_argument("--keep-pillars", action="store_true", help="Manter dados dos pilares")
+    p_fc.add_argument("--intermediate", action="store_true", help="Copiar níveis intermediários em vez do croqui principal")
+    p_fc.add_argument("--apply", action="store_true", help="Confirmar com OK")
+    p_fc.set_defaults(func=cmd_floors_copy)
+
+    p_fimp = sp_fl.add_parser("import-crq", help="Importa um arquivo .crq para o pavimento especificado")
+    p_fimp.add_argument("floor", help="Pavimento de destino (ex: 'Laje 1')")
+    p_fimp.add_argument("crq_path", help="Caminho para o arquivo .crq")
+    p_fimp.add_argument("--dry-run", action="store_true", help="Abre e preenche o diálogo sem confirmar")
+    p_fimp.set_defaults(func=cmd_floors_import_crq)
+
+    p_fexp = sp_fl.add_parser("export-crq", help="Exporta o croqui do pavimento especificado para .crq")
+    p_fexp.add_argument("floor", help="Pavimento de origem (ex: 'Laje 1')")
+    p_fexp.add_argument("crq_path", help="Caminho de saída do arquivo .crq")
+    p_fexp.add_argument("--dry-run", action="store_true", help="Abre e preenche o diálogo sem confirmar")
+    p_fexp.set_defaults(func=cmd_floors_export_crq)
+
+    # stair (high-level staircase launcher!)
+    p_st = sub.add_parser("stair", help="Lançamento completo de escadas por coordenadas")
+    sp_st = p_st.add_subparsers(dest="stair_cmd", required=True)
+    p_sl = sp_st.add_parser("launch", help="Lança um lance de escada completo (cria escada via '+' se necessário, seleciona 3 linhas + base + Ajustar degraus)")
+    p_sl.add_argument("--floor-top", required=True, help="Pavimento superior (ex: 'Cobertura', 'Térreo')")
+    p_sl.add_argument("--floor-base", help="Pavimento inferior (ex: 'Térreo', 'Baldrame')")
+    p_sl.add_argument("--stair", required=True, help="Nome da escada (ex: 'E1', 'E2')")
+    p_sl.add_argument("--create", action="store_true", help="Forçar criação de nova escada pelo botão '+' (também cria automaticamente se não existir na lista)")
+    p_sl.add_argument("--apoio", required=True, help="Coordenada X,Y da 1ª linha (viga de apoio superior)")
+    p_sl.add_argument("--lat1", help="Coordenada X,Y da 2ª linha (lateral 1 — opcional se usar --guide-lat1)")
+    p_sl.add_argument("--lat2", help="Coordenada X,Y da 3ª linha (lateral 2 — opcional se usar --guide-lat2)")
+    p_sl.add_argument("--guide-lat1", help="Desenha linha guia temporária para a lateral 1 ('X1,Y1:X2,Y2') e apaga ao final")
+    p_sl.add_argument("--guide-lat2", help="Desenha linha guia temporária para a lateral 2 ('X1,Y1:X2,Y2') e apaga ao final")
+    p_sl.add_argument("--keep-guides", action="store_true", help="Manter as linhas guia após lançar a escada (padrão: apagar)")
+    p_sl.add_argument("--base", required=True, help="Coordenada X,Y da barra/viga de base no pavimento inferior")
+    p_sl.add_argument("--flight-name", help="Nome do lance (ex: 'LE1')")
+    p_sl.add_argument("--grupo", help="Grupo NBR 6120 (opcional)")
+    p_sl.add_argument("--tipo", help="Tipo de seção ('Rampa', 'Plissada', 'Fundo plano')")
+    p_sl.add_argument("--espessura", type=float, help="Espessura em cm")
+    p_sl.add_argument("--piso", type=float, help="Largura do piso do degrau em cm (ignorado se --tipo Rampa)")
+    p_sl.add_argument("--espelho", type=float, help="Altura do espelho do degrau em cm (ignorado se --tipo Rampa)")
+    p_sl.add_argument("--primeira-face", type=float, help="Primeira face em cm (ignorado se --tipo Rampa)")
+    p_sl.add_argument("--revestimento", type=float, help="Carga permanente/revestimento em kgf/m²")
+    p_sl.add_argument("--acidental", type=float, help="Carga acidental em kgf/m²")
+    p_sl.add_argument("--clear-extra", action="store_true", help="Garantir remoção de carga extra (botão Remover)")
+    p_sl.add_argument("--clear-temp", action="store_true", help="Garantir remoção de temperatura/retração (botão Remover)")
+    p_sl.add_argument("--lateral-width", type=float, default=0, help="Largura das barras laterais em cm (padrão: 0)")
+    p_sl.add_argument("--no-adjust", action="store_true", help="Não clicar no botão 'Ajustar' em Ajustar degraus")
+    p_sl.set_defaults(func=cmd_stair_launch)
+
+    p_sp = sp_st.add_parser("landing", help="Lança um patamar de escada ('patamar') em um ponto interior")
+    p_sp.add_argument("--floor", required=True, help="Pavimento ou nível intermediário (ex: 'Reservatório (altura 100)')")
+    p_sp.add_argument("--stair", required=True, help="Nome da escada (ex: 'E4')")
+    p_sp.add_argument("--point", required=True, help="Coordenada X,Y de um ponto no interior do patamar")
+    p_sp.add_argument("--name", help="Nome do patamar (ex: 'LE2')")
+    p_sp.add_argument("--grupo", help="Grupo NBR 6120 (opcional)")
+    p_sp.add_argument("--espessura", type=float, help="Espessura em cm")
+    p_sp.add_argument("--elevacao", type=float, help="Elevação em cm")
+    p_sp.add_argument("--revestimento", type=float, help="Revestimento/permanente em kgf/m²")
+    p_sp.add_argument("--acidental", type=float, help="Carga acidental em kgf/m²")
+    p_sp.add_argument("--clear-extra", action="store_true", help="Garantir remoção de carga extra")
+    p_sp.add_argument("--clear-temp", action="store_true", help="Garantir remoção de temperatura/retração")
+    p_sp.add_argument("--create", action="store_true", help="Criar escada via '+' se não existir")
+    p_sp.set_defaults(func=cmd_stair_landing)
+
+    # crq (exact geometry helper from exported CRQ files!)
+    p_cq = sub.add_parser("crq", help="Utilitários geométricos sobre arquivos .crq (offline)")
+    sp_cq = p_cq.add_subparsers(dest="crq_cmd", required=True)
+    p_cb = sp_cq.add_parser("beams", help="Extrai os eixos geométricos reais e pontos médios das vigas (incluindo excentricidades 644..647)")
+    p_cb.add_argument("crq_path", help="Caminho para o arquivo .crq")
+    p_cb.set_defaults(func=cmd_crq_beams)
+
+    # ifc (BIM / Modelos 3D + Extração Python via IfcOpenShell/ezdxf!)
+    p_ifc = sub.add_parser("ifc", help="Modelos 3D/IFC: vinculação no Eberick + extração Python de pavimentos, paredes, lajes e plantas DXF/PNG")
+    sp_ifc = p_ifc.add_subparsers(dest="ifc_cmd", required=True)
+    sp_ifc.add_parser("list", help="[Eberick] Lista os modelos 3D/IFC vinculados em 'Modelos 3D'").set_defaults(func=cmd_ifc_list)
+    p_il = sp_ifc.add_parser("link", help="[Eberick] Vincula um arquivo .ifc ao projeto ('Vincular modelo 3D')")
+    p_il.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_il.add_argument("--dry-run", action="store_true", help="Abre e preenche o diálogo sem confirmar")
+    p_il.set_defaults(func=cmd_ifc_link)
+    sp_ifc.add_parser("options", help="[Eberick] Lê os perfis e propriedades de 'Opções modelos 3D'").set_defaults(func=cmd_ifc_options)
+    p_ie = sp_ifc.add_parser("export", help="[Eberick] Exporta o modelo estrutural 3D em IFC/OQ3D (dry-run sem --apply)")
+    p_ie.add_argument("--name", help="Identificação do arquivo exportado")
+    p_ie.add_argument("--dir", help="Pasta de destino")
+    p_ie.add_argument("--format", default="IFC", choices=["IFC", "OQ3D"], help="Formato (padrão: IFC)")
+    p_ie.add_argument("--profile", help="Perfil de exportação (ex: 'IFC4', 'Autodesk Revit', 'AltoQi Visus')")
+    p_ie.add_argument("--apply", action="store_true", help="Clicar em 'Gerar' para exportar")
+    p_ie.set_defaults(func=cmd_ifc_export)
+
+    p_icp = sp_ifc.add_parser("cut-plane", help="[Eberick] Gera plantas de referência 2D nativas via 'Plano de corte...' do modelo IFC vinculado")
+    p_icp.add_argument("--model", help="Nome (ou trecho) do modelo em 'Modelos 3D' (padrão: primeiro modelo vinculado)")
+    p_icp.add_argument("--inspect", action="store_true", help="Somente leitura: lista grupos de elementos IFC ('Elementos 3D') e tabela de cortes atual")
+    p_icp.add_argument("--scope", choices=["all", "groups"], help="Abrangência: 'all' (Todos os objetos) ou 'groups' (Apenas grupos definidos)")
+    p_icp.add_argument("--group", action="append", help="Grupo IFC a incluir (repetível; ativa 'Personalizar...'. Ex: --group Parede --group Laje --group Porta --group Janela)")
+    p_icp.add_argument("--exclude-group", action="append", help="Grupo IFC a excluir (repetível. Ex: --exclude-group 'Elemento de mobília' --exclude-group Terreno)")
+    p_icp.add_argument("--floor", action="append", help="Pavimento a marcar em 'Seleção' (repetível; os demais são desmarcados)")
+    p_icp.add_argument("--cut", action="append", help="Sobrescrever alturas de corte 'Pavimento:Sup[:Inf]' em cm (ex: 'Baldrame:150:-30' ou '*:150:-25')")
+    p_icp.add_argument("--apply", action="store_true", help="Confirmar com OK e gerar as plantas de referência 2D (sem --apply faz dry-run)")
+    p_icp.set_defaults(func=cmd_ifc_cut_plane)
+
+    p_ial = sp_ifc.add_parser("align", help="[Eberick] Alinha um modelo IFC vinculado à estrutura via 'Localização' (X, Y, Z e Rotação — direto ou por 1/2 pontos de referência)")
+    p_ial.add_argument("--model", help="Nome (ou trecho) do modelo externo IFC (padrão: primeiro modelo vinculado)")
+    p_ial.add_argument("--inspect", action="store_true", help="Somente leitura: exibe posicionamento e deslocamentos (X, Y, Z, Rotação) atuais de todos os modelos")
+    p_ial.add_argument("--dx", type=float, help="Deslocamento direto em X (cm)")
+    p_ial.add_argument("--dy", type=float, help="Deslocamento direto em Y (cm)")
+    p_ial.add_argument("--dz", type=float, help="Deslocamento direto em Z (cm)")
+    p_ial.add_argument("--angle", type=float, help="Rotação em graus (°)")
+    p_ial.add_argument("--from-ifc", help="Ponto de referência 1 no IFC 'X,Y' ou 'X,Y,Z' em cm (usado com --to-struct)")
+    p_ial.add_argument("--to-struct", help="Ponto correspondente 1 na estrutura 'X,Y' ou 'X,Y,Z' em cm")
+    p_ial.add_argument("--from-ifc2", help="Ponto de referência 2 no IFC 'X,Y' (calcula rotação + deslocamento automaticamente)")
+    p_ial.add_argument("--to-struct2", help="Ponto correspondente 2 na estrutura 'X,Y'")
+    p_ial.add_argument("--positioning", choices=["local", "global"], help="Posicionamento do projeto ('local' = Posição local e norte de projeto; 'global' = Posição global e norte verdadeiro)")
+    p_ial.add_argument("--reset", action="store_true", help="Zerar X=0, Y=0, Z=0 e Rotação=0°")
+    p_ial.add_argument("--apply", action="store_true", help="Confirmar com OK em 'Propriedades dos pavimentos' (sem --apply faz dry-run e cancela)")
+    p_ial.set_defaults(func=cmd_ifc_align)
+
+    p_ii = sp_ifc.add_parser("inspect", help="[Offline] Resumo completo de um arquivo .ifc (schema, unidades, pavimentos, contagem de elementos)")
+    p_ii.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_ii.set_defaults(func=cmd_ifc_inspect)
+
+    p_is = sp_ifc.add_parser("storeys", help="[Offline] Extrai níveis de pavimentos (m e cm) e pés-direitos de um arquivo .ifc")
+    p_is.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_is.set_defaults(func=cmd_ifc_storeys)
+
+    p_iel = sp_ifc.add_parser("elements", help="[Offline] Extrai dimensões, coordenadas (cm), espessuras, aberturas e cargas de paredes/lajes/vigas/escadas")
+    p_iel.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_iel.add_argument("--storey", help="Filtrar por pavimento IFC (ex: 'Térreo', '2º Pavimento')")
+    p_iel.add_argument("--type", default="all", choices=["all", "walls", "slabs", "beams", "columns", "stairs", "openings", "spaces"], help="Tipo de elemento (padrão: all)")
+    p_iel.add_argument("--min-wall-thickness", type=float, default=7.0, help="Espessura mínima de parede em cm para filtrar gradis/box (padrão: 7.0; use 0 para incluir tudo)")
+    p_iel.add_argument("--out-json", help="Salvar JSON completo em arquivo")
+    p_iel.set_defaults(func=cmd_ifc_elements)
+
+    p_ipl = sp_ifc.add_parser("plan", help="[Offline] Extrai planta baixa 2D limpa (.dxf compatível Eberick, .png e/ou .json) de um pavimento do .ifc")
+    p_ipl.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_ipl.add_argument("--storey", help="Pavimento IFC (ex: 'Térreo', '2º Pavimento', 'Cobertura')")
+    p_ipl.add_argument("--out-dxf", help="Caminho de saída da planta .dxf (R2007 com layers limpos)")
+    p_ipl.add_argument("--out-png", help="Caminho de saída da prévia visual .png")
+    p_ipl.add_argument("--out-json", help="Caminho de saída dos dados geométricos .json")
+    p_ipl.add_argument("--unit", default="cm", choices=["cm", "m"], help="Unidade do DXF (padrão: cm -> 1:1 no Eberick com 'Não converter')")
+    p_ipl.add_argument("--origin-zero", action="store_true", help="Deslocar origem da planta para (0,0) (desligado por padrão para preservar alinhamento entre pavimentos)")
+    p_ipl.add_argument("--min-wall-thickness", type=float, default=7.0, help="Espessura mínima de parede em cm (padrão: 7.0)")
+    p_ipl.add_argument("--no-axes", action="store_true", help="Não incluir layer ARQ_EIXOS_PAREDES no DXF")
+    p_ipl.add_argument("--labels", action="store_true", help="Incluir textos de espessura de parede no DXF")
+    p_ipl.set_defaults(func=cmd_ifc_plan)
+
+    # desenho (Planta de referência sob Croqui -> Forma -> Desenho)
+    p_des = sub.add_parser("desenho", help="Gerencia a janela 'Desenho' dos pavimentos (plantas arquitetônicas DWG/DXF sob a estrutura)")
+    sp_des = p_des.add_subparsers(dest="des_cmd", required=True)
+    p_do = sp_des.add_parser("open", help="Abre a janela 'Desenho-<pavimento>' (sob Croqui -> Forma -> Desenho)")
+    p_do.add_argument("floor", help="Nome do pavimento no Eberick (ex: 'Baldrame', 'Térreo')")
+    p_do.set_defaults(func=cmd_desenho_open)
+
+    p_di2 = sp_des.add_parser("import-dxf", help="Importa um arquivo .dxf/.dwg na janela 'Desenho' do pavimento")
+    p_di2.add_argument("floor", help="Pavimento de destino no Eberick (ex: 'Baldrame', 'Térreo')")
+    p_di2.add_argument("dxf_path", help="Caminho para o arquivo .dxf ou .dwg")
+    p_di2.add_argument("--scale-mode", default="auto", choices=["auto", "none", "after"], help="Escala: 'auto' (padrão: Converter automaticamente 1:1 cm -> 1:1 exato no Eberick), 'none' (aplica escala do croqui), 'after'")
+    p_di2.add_argument("--orig-scale", default="1:1", help="Escala original quando --scale-mode=auto (ex: '1:100', '1:1')")
+    p_di2.add_argument("--orig-unit", default="Centímetros", choices=["Metros", "Centímetros", "Milímetros"], help="Unidade original quando --scale-mode=auto")
+    p_di2.add_argument("--layer-mode", default="keep", choices=["keep", "single"], help="'keep' (Manter do desenho original) ou 'single' (Inserir todos no nível)")
+    p_di2.add_argument("--layer", default="Arquitetura", help="Nível de destino quando --layer-mode=single (padrão: Arquitetura)")
+    p_di2.add_argument("--hatches", action="store_true", help="Importar hachuras")
+    p_di2.add_argument("--origin", help="Coordenada X,Y para executar 'Posicionar origem' (origem) após importar")
+    p_di2.add_argument("--dry-run", action="store_true", help="Preenche o diálogo DXF e fecha com Cancelar")
+    p_di2.set_defaults(func=cmd_desenho_import_dxf)
+
+    p_dor = sp_des.add_parser("origin", help="Posiciona a origem (0,0) na janela 'Desenho' do pavimento ('origem')")
+    p_dor.add_argument("floor", help="Nome do pavimento no Eberick")
+    p_dor.add_argument("x", type=float, help="Coordenada X do ponto de referência")
+    p_dor.add_argument("y", type=float, help="Coordenada Y do ponto de referência")
+    p_dor.set_defaults(func=cmd_desenho_origin)
+
+    p_dfi = sp_des.add_parser("from-ifc", help="Fluxo completo: extrai planta limpa de um pavimento do .ifc em DXF (cm) e importa no 'Desenho' do Eberick")
+    p_dfi.add_argument("floor", help="Pavimento de destino no Eberick (ex: 'Baldrame', 'Térreo')")
+    p_dfi.add_argument("ifc_path", help="Caminho para o arquivo .ifc")
+    p_dfi.add_argument("--storey", help="Pavimento dentro do .ifc (se omitido, usa o mesmo nome de floor)")
+    p_dfi.add_argument("--out-dxf", help="Onde salvar o .dxf intermediário")
+    p_dfi.add_argument("--out-png", help="Salvar também uma prévia .png da planta extraída")
+    p_dfi.add_argument("--min-wall-thickness", type=float, default=7.0, help="Espessura mínima de parede em cm (padrão: 7.0)")
+    p_dfi.add_argument("--origin-zero", action="store_true", help="Deslocar origem do DXF para (0,0)")
+    p_dfi.add_argument("--no-axes", action="store_true", help="Não incluir layer ARQ_EIXOS_PAREDES")
+    p_dfi.add_argument("--labels", action="store_true", help="Incluir rótulos de espessura de parede")
+    p_dfi.add_argument("--layer-mode", default="keep", choices=["keep", "single"], help="Modo de layers no Eberick (padrão: keep)")
+    p_dfi.add_argument("--layer", default="Arquitetura", help="Nível quando --layer-mode=single")
+    p_dfi.add_argument("--origin", help="Coordenada X,Y para 'Posicionar origem' no Desenho após importar")
+    p_dfi.add_argument("--dry-run", action="store_true", help="Extrai o DXF e abre o diálogo no Eberick sem confirmar")
+    p_dfi.set_defaults(func=cmd_desenho_from_ifc)
+
+    # cmd (native CAD command)
+    p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")
+    p_cmd.add_argument("comando", help="Comando nativo (ex: pilar, viga, laje, lance, patamar, no, veriflan)")
+    p_cmd.add_argument("--set", action="append", help="Preencher campo no diálogo aberto (CHAVE=VALOR, por ID ou rótulo)")
+    p_cmd.add_argument("--tab", help="Selecionar aba antes de preencher o diálogo")
+    p_cmd.add_argument("--coord", action="append", help="Coordenada X,Y a enviar após o comando/diálogo (repetível)")
+    p_cmd.add_argument("--text", action="append", help="Texto/valor adicional a enviar no prompt (repetível)")
+    p_cmd.add_argument("--enter", action="store_true", help="Enviar Enter ao final")
+    p_cmd.add_argument("--confirm", action="store_true", help="Confirmar (OK) o diálogo aberto")
+    p_cmd.add_argument("--cancel", action="store_true", help="Cancelar/fechar ao final")
+    p_cmd.add_argument("--keep-open", action="store_true", help="Não limpar estado anterior antes de enviar")
+    p_cmd.set_defaults(func=cmd_run_cad)
+
+    # workflow
+    p_wf = sub.add_parser("workflow", help="Executa uma sequência completa definida em arquivo JSON")
+    p_wf.add_argument("workflow_json", help="Caminho para arquivo .json de workflow")
+    p_wf.set_defaults(func=cmd_workflow)
+
+    # dialog
+    p_dlg = sub.add_parser("dialog", help="Inspeciona, preenche ou fecha o diálogo aberto atualmente")
+    sp_dlg = p_dlg.add_subparsers(dest="dlg_cmd", required=True)
+    p_di = sp_dlg.add_parser("inspect", help="Extrai controles do diálogo aberto")
+    p_di.add_argument("--all-tabs", action="store_true", help="Percorre todas as abas internas do diálogo")
+    p_di.set_defaults(func=cmd_dialog_inspect)
+    p_df = sp_dlg.add_parser("fill", help="Preenche campos no diálogo aberto")
+    p_df.add_argument("--set", action="append", required=True, help="CHAVE=VALOR (por DlgCtrlID ou rótulo)")
+    p_df.add_argument("--tab", help="Aba interna a selecionar antes de preencher")
+    p_df.add_argument("--confirm", action="store_true", help="Clicar em OK após preencher")
+    p_df.add_argument("--cancel", action="store_true", help="Fechar via Cancelar após preencher")
+    p_df.set_defaults(func=cmd_dialog_fill)
+    sp_dlg.add_parser("cancel", help="Fecha diálogos abertos e cancela o comando CAD ativo").set_defaults(func=cmd_dialog_cancel)
+
+    # config
+    p_cfg = sub.add_parser("config", help="Lê ou altera Configurações (Projeto/Desenho/Sistema) e Análise")
+    sp_cfg = p_cfg.add_subparsers(dest="cfg_cmd", required=True)
+    p_cg = sp_cfg.add_parser("get", help="Lê valores ao vivo de uma janela de configuração e fecha com Cancelar")
+    p_cg.add_argument("grupo", help="Projeto | Desenho | Sistema | Analise")
+    p_cg.add_argument("item", help="Nome (ou trecho) do item (ex: Vento, Dimensionamento, Análise, Materiais, Processar)")
+    p_cg.add_argument("--tab", help="Ler apenas uma aba específica (ex: Vigas, Lajes, Combinações)")
+    p_cg.add_argument("--all-tabs", action="store_true", help="Ler todas as abas do diálogo")
+    p_cg.set_defaults(func=cmd_config_get)
+
+    p_cs = sp_cfg.add_parser("set", help="Edita campos em uma configuração (dry-run por padrão; use --apply para salvar)")
+    p_cs.add_argument("grupo", help="Projeto | Desenho | Sistema | Analise")
+    p_cs.add_argument("item", help="Nome do item de configuração")
+    p_cs.add_argument("--tab", help="Aba interna (se aplicável)")
+    p_cs.add_argument("--set", action="append", required=True, help="CHAVE=VALOR (por DlgCtrlID ou rótulo)")
+    p_cs.add_argument("--apply", action="store_true", help="Confirmar com OK (sem --apply faz dry-run e cancela)")
+    p_cs.set_defaults(func=cmd_config_set)
+
+    # schema (offline!)
+    p_sch = sub.add_parser("schema", help="Consulta OFFLINE aos 9.764 controles e 290 comandos mapeados")
+    sp_sch = p_sch.add_subparsers(dest="sch_cmd", required=True)
+    p_ss = sp_sch.add_parser("search", help="Busca por palavra-chave em comandos CAD e configurações")
+    p_ss.add_argument("query", help="Termo de busca (ex: escada, pilar, vento, estribo, renumerar)")
+    p_ss.set_defaults(func=cmd_schema_search)
+    p_sh = sp_sch.add_parser("show", help="Mostra DlgCtrlIDs, rótulos e opções de ComboBox de um comando ou configuração")
+    p_sh.add_argument("target", help="Comando nativo (ex: lance, pilar, viga) ou configuração (ex: Dimensionamento, Vento)")
+    p_sh.add_argument("--tab", help="Filtrar por aba específica")
+    p_sh.set_defaults(func=cmd_schema_show)
+
+    return p
+
+
+def main():
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        args.func(args)
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except Exception as e:
+        if getattr(args, "json", False):
+            print(json.dumps({"error": type(e).__name__, "message": str(e)}, ensure_ascii=False, indent=2))
+        else:
+            print(f"[ERRO] {type(e).__name__}: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

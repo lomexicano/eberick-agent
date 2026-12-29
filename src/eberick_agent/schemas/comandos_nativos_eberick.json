@@ -1,0 +1,2064 @@
+{
+  "total_categorias": 25,
+  "total_comandos": 290,
+  "comandos_com_linha": 290,
+  "categorias": [
+    "Alinhamentos",
+    "Barras",
+    "Captura",
+    "Construir",
+    "Cortes",
+    "Cota",
+    "Escadas",
+    "Ferramentas",
+    "Fundações",
+    "Fundações pré-moldadas",
+    "Hachura",
+    "Lajes",
+    "Manipular",
+    "Muros",
+    "Núcleos rígidos",
+    "Outros",
+    "Paredes",
+    "Pilares",
+    "Pilares pré-moldados",
+    "Principal",
+    "Reservatórios",
+    "Símbolos",
+    "Vigas",
+    "Vigas pré-moldadas",
+    "Visualizar"
+  ],
+  "comandos": [
+    {
+      "categoria": "Alinhamentos",
+      "comando": "Alinhar elementos na horizontal",
+      "linha_de_comando": "alinhoriz",
+      "abreviatura": "AH",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Alinhamentos",
+      "comando": "Alinhar elementos na vertical",
+      "linha_de_comando": "alinvert",
+      "abreviatura": "AV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Alinhamentos",
+      "comando": "Definir ângulo base",
+      "linha_de_comando": "defangbase",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Alinhamentos",
+      "comando": "Verificar alinhamento",
+      "linha_de_comando": "valin",
+      "abreviatura": "VA",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Barras",
+      "comando": "Barra",
+      "linha_de_comando": "barra",
+      "abreviatura": "B",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Barras",
+      "comando": "Barra inclinada",
+      "linha_de_comando": "barraincl",
+      "abreviatura": "BI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Barras",
+      "comando": "Barra rígida",
+      "linha_de_comando": "brigida",
+      "abreviatura": "BR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Centro",
+      "linha_de_comando": "capcen",
+      "abreviatura": "CAPC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Extremidade",
+      "linha_de_comando": "capext",
+      "abreviatura": "CAPE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Intersecção",
+      "linha_de_comando": "capinter",
+      "abreviatura": "CAPI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Perpendicular",
+      "linha_de_comando": "caper",
+      "abreviatura": "CAPP",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto intermediário",
+      "linha_de_comando": "centro",
+      "abreviatura": "POM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto médio",
+      "linha_de_comando": "capm",
+      "abreviatura": "CAPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto na intersecção",
+      "linha_de_comando": "pontointersec",
+      "abreviatura": "POI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto no elemento",
+      "linha_de_comando": "capele",
+      "abreviatura": "CAPPE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto quadrante",
+      "linha_de_comando": "quadrante",
+      "abreviatura": "POQ",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Ponto relativo",
+      "linha_de_comando": "relativo",
+      "abreviatura": "POR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Captura",
+      "comando": "Quadrante",
+      "linha_de_comando": "capqua",
+      "abreviatura": "CAPQ",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Apagar região de trabalho",
+      "linha_de_comando": "apagaregiao",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Arco",
+      "linha_de_comando": "arco",
+      "abreviatura": "ARC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Círculo",
+      "linha_de_comando": "circulo",
+      "abreviatura": "CI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Indicador",
+      "linha_de_comando": "indicador",
+      "abreviatura": "IND",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Linha",
+      "linha_de_comando": "linha",
+      "abreviatura": "L",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Nova região de trabalho",
+      "linha_de_comando": "novaregiao",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Poligonal",
+      "linha_de_comando": "poligonal",
+      "abreviatura": "PL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Retângulo",
+      "linha_de_comando": "retangulo",
+      "abreviatura": "RET",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Texto",
+      "linha_de_comando": "texto",
+      "abreviatura": "CTE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Construir",
+      "comando": "Texto contínuo",
+      "linha_de_comando": "Texto contínuo",
+      "abreviatura": "T",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cortes",
+      "comando": "Abrir cortes",
+      "linha_de_comando": "gercorte",
+      "abreviatura": "ABC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cortes",
+      "comando": "Corte",
+      "linha_de_comando": "corte",
+      "abreviatura": "ADIC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cortes",
+      "comando": "Renumerar cortes",
+      "linha_de_comando": "rencorte",
+      "abreviatura": "RENC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Atualizar cotas para a forma",
+      "linha_de_comando": "cotaformaatual",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota alinhada",
+      "linha_de_comando": "cotaalin",
+      "abreviatura": "CALIN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota alinhada para a forma",
+      "linha_de_comando": "cotaformaali",
+      "abreviatura": "CALINF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota horizontal",
+      "linha_de_comando": "cotahoriz",
+      "abreviatura": "CH",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota horizontal para a forma",
+      "linha_de_comando": "cotaformahor",
+      "abreviatura": "CHF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota vertical",
+      "linha_de_comando": "cotavert",
+      "abreviatura": "CV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Cota vertical para a forma",
+      "linha_de_comando": "cotaformaver",
+      "abreviatura": "CVF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Linha de cota alinhada",
+      "linha_de_comando": "lcotaalin",
+      "abreviatura": "LCAL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Linha de cota horizontal",
+      "linha_de_comando": "lcotahoriz",
+      "abreviatura": "LCH",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Cota",
+      "comando": "Linha de cota vertical",
+      "linha_de_comando": "lcotavert",
+      "abreviatura": "LCV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Ajustar degraus",
+      "linha_de_comando": "ajustadegrau",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Atribuir escada aos elementos",
+      "linha_de_comando": "atribuiescada",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Escadas do pavimento",
+      "linha_de_comando": "escadas",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Lance de escada",
+      "linha_de_comando": "lance",
+      "abreviatura": "AE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Patamar de escada",
+      "linha_de_comando": "patamar",
+      "abreviatura": "PA",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Escadas",
+      "comando": "Remover escada dos elementos",
+      "linha_de_comando": "removeescada",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Ajustar",
+      "linha_de_comando": "ajustar",
+      "abreviatura": "AJ",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Converter para escala",
+      "linha_de_comando": "convescala",
+      "abreviatura": "CONVE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Cortar",
+      "linha_de_comando": "cortar",
+      "abreviatura": "CT",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Desligar nível",
+      "linha_de_comando": "deslnivel",
+      "abreviatura": "DESN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Esconder estrutura",
+      "linha_de_comando": "esconderestrut",
+      "abreviatura": "",
+      "tecla": "F11 - esconderestrut"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Esconder modulação",
+      "linha_de_comando": "escondermodul",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Esconder referência externa",
+      "linha_de_comando": "arqinvisivel",
+      "abreviatura": "",
+      "tecla": "F10 - arqinvisivel"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Estender",
+      "linha_de_comando": "estender",
+      "abreviatura": "EX",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Isolar nível",
+      "linha_de_comando": "isonivel",
+      "abreviatura": "ISON",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Medir",
+      "linha_de_comando": "medir",
+      "abreviatura": "DI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Offset",
+      "linha_de_comando": "offset",
+      "abreviatura": "O",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Ortogonal",
+      "linha_de_comando": "ortogonal",
+      "abreviatura": "",
+      "tecla": "F8 - ortogonal"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Posicionar origem",
+      "linha_de_comando": "origem",
+      "abreviatura": "PO",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Posicionar origem do projeto",
+      "linha_de_comando": "posorigproj",
+      "abreviatura": "POP",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Travar referência externa",
+      "linha_de_comando": "Arquitetura travada",
+      "abreviatura": "",
+      "tecla": "F9 - Arquitetura travada"
+    },
+    {
+      "categoria": "Ferramentas",
+      "comando": "Unir",
+      "linha_de_comando": "unir",
+      "abreviatura": "UN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Aplicar vínculos em fundações",
+      "linha_de_comando": "atribvinc",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Associar fundações",
+      "linha_de_comando": "associar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Converter em pilares",
+      "linha_de_comando": "convfp",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Definir direção de divisa",
+      "linha_de_comando": "dirdivisa",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Desassociar fundações",
+      "linha_de_comando": "desassociar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Engastar todas as fundações",
+      "linha_de_comando": "engfund",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Estaca isolada",
+      "linha_de_comando": "estacaiso",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Fundação",
+      "linha_de_comando": "fundsp",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Pilar de fundação",
+      "linha_de_comando": "fund",
+      "abreviatura": "F",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Pilar de fundação de núcleo rígido",
+      "linha_de_comando": "fundnr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Pilar de fundação genérico",
+      "linha_de_comando": "fundg",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Pilar de fundação metálico",
+      "linha_de_comando": "fundm",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações",
+      "comando": "Rotular todas as fundações",
+      "linha_de_comando": "libfund",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações pré-moldadas",
+      "comando": "Aplicar vínculos em fundações",
+      "linha_de_comando": "atribvincpre",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações pré-moldadas",
+      "comando": "Converter em pilares pré-moldados",
+      "linha_de_comando": "convfppre",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Fundações pré-moldadas",
+      "comando": "Pilar de fundação pré-moldado",
+      "linha_de_comando": "fundpre",
+      "abreviatura": "FPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Hachura",
+      "comando": "Área de exclusão",
+      "linha_de_comando": "hachexclusao",
+      "abreviatura": "AEH",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Hachura",
+      "comando": "Hachura",
+      "linha_de_comando": "hachura",
+      "abreviatura": "HH",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Hachura",
+      "comando": "Remover área de exclusão",
+      "linha_de_comando": "hachremexclusao",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Abertura pelas nervuras",
+      "linha_de_comando": "defabertura",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Ajustar maciços",
+      "linha_de_comando": "ajumac",
+      "abreviatura": "AMC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Alinhar nervuras",
+      "linha_de_comando": "alinerv",
+      "abreviatura": "ALN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Área da faixa",
+      "linha_de_comando": "areafaixa",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Cabo de protensão",
+      "linha_de_comando": "cabo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Definir direção X",
+      "linha_de_comando": "defdirecaox",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Engastar laje",
+      "linha_de_comando": "englaje",
+      "abreviatura": "EL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Engastar laje em lance superior",
+      "linha_de_comando": "englajecima",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Engastar laje em viga",
+      "linha_de_comando": "englajeviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Engastar lajes com redistribuição",
+      "linha_de_comando": "engasteredist",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Engastar todas as lajes",
+      "linha_de_comando": "todasleng",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Faixa protendida",
+      "linha_de_comando": "faixa",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Furo circular",
+      "linha_de_comando": "furocirlaje",
+      "abreviatura": "FCL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Furo retangular",
+      "linha_de_comando": "furoretlaje",
+      "abreviatura": "FRL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Laje",
+      "linha_de_comando": "laje",
+      "abreviatura": "LA",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Laje de fundação",
+      "linha_de_comando": "lajefund",
+      "abreviatura": "LF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Maciço",
+      "linha_de_comando": "macico",
+      "abreviatura": "MAC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Mover vértice da área",
+      "linha_de_comando": "movevertfaixa",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Posicionar nervuras",
+      "linha_de_comando": "posnervura",
+      "abreviatura": "PN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Posicionar telas",
+      "linha_de_comando": "postelas",
+      "abreviatura": "PT",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Posicionar texto da laje",
+      "linha_de_comando": "posnome",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Posicionar texto do cabo de protensão",
+      "linha_de_comando": "posicionartextocabo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Rampa",
+      "linha_de_comando": "rampa",
+      "abreviatura": "RA",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Remover maciço",
+      "linha_de_comando": "removermacico",
+      "abreviatura": "RMAC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Rotular lajes",
+      "linha_de_comando": "liblaje",
+      "abreviatura": "LL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Rotular todas as lajes",
+      "linha_de_comando": "todasllib",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Lajes",
+      "comando": "Vazio",
+      "linha_de_comando": "vazio",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Agrupar",
+      "linha_de_comando": "agrupar",
+      "abreviatura": "",
+      "tecla": "Ctrl+G - agrupar"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Apagar",
+      "linha_de_comando": "apagar",
+      "abreviatura": "",
+      "tecla": "Del - apagar"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Arrastar",
+      "linha_de_comando": "arrastar",
+      "abreviatura": "AR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Copiar",
+      "linha_de_comando": "copiar",
+      "abreviatura": "C",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Desagrupar",
+      "linha_de_comando": "desagrupar",
+      "abreviatura": "",
+      "tecla": "Ctrl+U - desagrupar"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Desfazer",
+      "linha_de_comando": "desfazer",
+      "abreviatura": "",
+      "tecla": "Ctrl+Z - desfazer"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Escalar",
+      "linha_de_comando": "altesc",
+      "abreviatura": "AESC",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Espelhar",
+      "linha_de_comando": "espelhar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Mover",
+      "linha_de_comando": "mover",
+      "abreviatura": "M",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Propriedades de desenho",
+      "linha_de_comando": "propriedades",
+      "abreviatura": "PR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Refazer",
+      "linha_de_comando": "refazer",
+      "abreviatura": "",
+      "tecla": "Ctrl+R - refazer"
+    },
+    {
+      "categoria": "Manipular",
+      "comando": "Rotacionar",
+      "linha_de_comando": "rotacionar",
+      "abreviatura": "R",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Muros",
+      "comando": "Inverter orientação dos muros",
+      "linha_de_comando": "invmuro",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Muros",
+      "comando": "Muro",
+      "linha_de_comando": "muro",
+      "abreviatura": "MU",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Muros",
+      "comando": "Muro de concreto armado",
+      "linha_de_comando": "muroconc",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Muros",
+      "comando": "Muro de gravidade",
+      "linha_de_comando": "murocicl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Adicionar lâmina",
+      "linha_de_comando": "adicionarlamina",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Converter pilar em núcleo rígido",
+      "linha_de_comando": "convpnr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Fixar seção das lâminas",
+      "linha_de_comando": "fixarnr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Núcleo rígido",
+      "linha_de_comando": "pilarnr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Remover lâmina",
+      "linha_de_comando": "removerlamina",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Reposicionar nó de lâmina",
+      "linha_de_comando": "reposicionarnolamina",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Núcleos rígidos",
+      "comando": "Reposicionar núcleo rígido",
+      "linha_de_comando": "reposicionarnr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Caixa de corte",
+      "linha_de_comando": "Caixa de corte",
+      "abreviatura": "BX",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Carga concentrada",
+      "linha_de_comando": "cargaconc",
+      "abreviatura": "CCON",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Carga linear",
+      "linha_de_comando": "linear",
+      "abreviatura": "CPAR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Carga por área",
+      "linha_de_comando": "cargaarea",
+      "abreviatura": "CARE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Copiar dados",
+      "linha_de_comando": "cpdados",
+      "abreviatura": "CD",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Detectar proximidades",
+      "linha_de_comando": "verifprox",
+      "abreviatura": "DETP",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Eixo de locação horizontal",
+      "linha_de_comando": "eixoshor",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Eixo de locação pela arquitetura",
+      "linha_de_comando": "defeixos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Eixo de locação vertical",
+      "linha_de_comando": "eixosver",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Exibir eixos de locação",
+      "linha_de_comando": "eixosloc",
+      "abreviatura": "EXIE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Exibir ponto de marcação",
+      "linha_de_comando": "pontomarcacao",
+      "abreviatura": "EXIPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Localizar",
+      "linha_de_comando": "localizar",
+      "abreviatura": "LOCE",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Nó",
+      "linha_de_comando": "no",
+      "abreviatura": "AN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Pavimento abaixo",
+      "linha_de_comando": "descerpav",
+      "abreviatura": "",
+      "tecla": "Shift+seta para baixo - descerpav"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Pavimento acima",
+      "linha_de_comando": "subirpav",
+      "abreviatura": "",
+      "tecla": "Shift+seta para cima - subirpav"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Ponto de marcação",
+      "linha_de_comando": "inserirmarcacao",
+      "abreviatura": "INCPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Remover cargas",
+      "linha_de_comando": "remcarga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Remover eixo de locação",
+      "linha_de_comando": "excluireixos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Remover furos",
+      "linha_de_comando": "remfuros",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Renumerar",
+      "linha_de_comando": "rentodos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Reposicionar nó",
+      "linha_de_comando": "reposicionar",
+      "abreviatura": "REPN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Unir nós próximos",
+      "linha_de_comando": "unirno",
+      "abreviatura": "UNIN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Vaga de garagem",
+      "linha_de_comando": "garagem",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Outros",
+      "comando": "Verificar lançamento",
+      "linha_de_comando": "veriflan",
+      "abreviatura": "VERL",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Alinhar nós",
+      "linha_de_comando": "alinnos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Converter paredes em barras",
+      "linha_de_comando": "convpb",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Converter paredes em barras rígidas",
+      "linha_de_comando": "convpbr",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Copiar paredes para outros pavimentos",
+      "linha_de_comando": "copiaparede",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Dividir",
+      "linha_de_comando": "div",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Engastamento seletivo",
+      "linha_de_comando": "engsel",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Fixar seção da parede",
+      "linha_de_comando": "fixparede",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "furoparede",
+      "linha_de_comando": "furoparede",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Inverter orientação das paredes",
+      "linha_de_comando": "invparede",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Paredes",
+      "comando": "Unificar",
+      "linha_de_comando": "unif",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Alinhar pilar inclinado",
+      "linha_de_comando": "alincl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Considerar na aplicação do vento",
+      "linha_de_comando": "aplcargavento",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Converter em fundações",
+      "linha_de_comando": "convpff",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Converter em nós",
+      "linha_de_comando": "convpn",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Converter em pilares de fundação",
+      "linha_de_comando": "convpf",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Copiar pilares para outros pavimentos",
+      "linha_de_comando": "copiapil",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Definir capitel pelas nervuras",
+      "linha_de_comando": "defcapitel",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Desconsiderar na aplicação do vento",
+      "linha_de_comando": "retcargavento",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Detalhamento contínuo",
+      "linha_de_comando": "pilarint",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Editar prumadas",
+      "linha_de_comando": "prumada",
+      "abreviatura": "PRU",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Engastar pilares",
+      "linha_de_comando": "engpilar",
+      "abreviatura": "EP",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Fixar seção do capitel",
+      "linha_de_comando": "fixarcapitel",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Fixar seção do pilar",
+      "linha_de_comando": "fixarsec",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Fixar seções dos pilares por linha",
+      "linha_de_comando": "fixarpil",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Girar pilar",
+      "linha_de_comando": "girar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Pilar",
+      "linha_de_comando": "pilar",
+      "abreviatura": "P",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Pilar genérico",
+      "linha_de_comando": "pilarg",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Pilar metálico",
+      "linha_de_comando": "pilarm",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Posicionar texto do pilar",
+      "linha_de_comando": "postextopilar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Remover barra interna",
+      "linha_de_comando": "elimbarraint",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Remover prumada",
+      "linha_de_comando": "elimprum",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Representar como nó",
+      "linha_de_comando": "representano",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Representar pela seção",
+      "linha_de_comando": "representasec",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Rotular pilares",
+      "linha_de_comando": "rotpilar",
+      "abreviatura": "RP",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares",
+      "comando": "Verificar todas as prumadas",
+      "linha_de_comando": "verifprum",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares pré-moldados",
+      "comando": "Atribuir propriedades ao consolo",
+      "linha_de_comando": "atribuipropconsolo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares pré-moldados",
+      "comando": "Converter em fundações pré-moldadas",
+      "linha_de_comando": "convpfpre",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Pilares pré-moldados",
+      "comando": "Pilar pré-moldado",
+      "linha_de_comando": "pilarpre",
+      "abreviatura": "PPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Abrir edificação",
+      "linha_de_comando": "Abrir edificação",
+      "abreviatura": "",
+      "tecla": "Ctrl+Alt+A - Abrir edificação"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Abrir projeto estrutural",
+      "linha_de_comando": "Abrir projeto estrutural",
+      "abreviatura": "",
+      "tecla": "Ctrl+A - Abrir projeto estrutural"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Associar a uma edificação existente",
+      "linha_de_comando": "Associar a uma edificação existente",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Configurar impressora",
+      "linha_de_comando": "Configurar impressora",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Criar edificação",
+      "linha_de_comando": "Criar edificação",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar dados da análise dinâmica",
+      "linha_de_comando": "Exportar dados da análise dinâmica",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar DWG/DXF",
+      "linha_de_comando": "gradxf",
+      "abreviatura": "GDWG",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar imagem do Pórtico 3D",
+      "linha_de_comando": "Exportar imagem do Pórtico 3D",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar malha 3D",
+      "linha_de_comando": "Exportar malha 3D",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar model ADAPT",
+      "linha_de_comando": "Exportar model ADAPT",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar modelo 3D",
+      "linha_de_comando": "Exportar modelo 3D",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar modelo SAP 2000",
+      "linha_de_comando": "Exportar modelo SAP 2000",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Exportar PRC/CAD",
+      "linha_de_comando": "Exportar PRC/CAD",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Fechar",
+      "linha_de_comando": "Fechar",
+      "abreviatura": "",
+      "tecla": "Ctrl+F4 - Fechar"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Fechar projeto",
+      "linha_de_comando": "Fechar projeto",
+      "abreviatura": "",
+      "tecla": "Shift+Ctrl+F4 - Fechar projeto"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Fechar todos",
+      "linha_de_comando": "Fechar todos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Importar DWG/DXF",
+      "linha_de_comando": "lerdxf",
+      "abreviatura": "LDWG",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Importar modelo",
+      "linha_de_comando": "Importar modelo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Imprimir",
+      "linha_de_comando": "Imprimir",
+      "abreviatura": "",
+      "tecla": "Ctrl+P - Imprimir"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Nova edificação",
+      "linha_de_comando": "Nova edificação",
+      "abreviatura": "",
+      "tecla": "Ctrl+Alt+N - Nova edificação"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Nova edificação com AltoQi Visus Collab",
+      "linha_de_comando": "Nova edificação com AltoQi Visus Collab",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Nova edificação com modelo externo",
+      "linha_de_comando": "Nova edificação com modelo externo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Novo desenho",
+      "linha_de_comando": "Novo desenho",
+      "abreviatura": "",
+      "tecla": "Ctrl+N - Novo desenho"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Novo projeto de alvenaria estrutural",
+      "linha_de_comando": "Novo projeto de alvenaria estrutural",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Opções modelos 3D",
+      "linha_de_comando": "Opções modelos 3D",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Sair",
+      "linha_de_comando": "Sair",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Salvar desenho",
+      "linha_de_comando": "Salvar desenho",
+      "abreviatura": "",
+      "tecla": "F12 - Salvar desenho"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Salvar desenho em prancha existente",
+      "linha_de_comando": "Salvar desenho em prancha existente",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Salvar modelo",
+      "linha_de_comando": "Salvar modelo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Salvar projeto como",
+      "linha_de_comando": "Salvar projeto como",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Salvar projeto estrutural",
+      "linha_de_comando": "Salvar projeto estrutural",
+      "abreviatura": "",
+      "tecla": "Ctrl+B - Salvar projeto estrutural"
+    },
+    {
+      "categoria": "Principal",
+      "comando": "Vincular modelo 3D",
+      "linha_de_comando": "Vincular modelo 3D",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Alinhar nós",
+      "linha_de_comando": "alinnos",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Atribuir reservatório aos elementos",
+      "linha_de_comando": "reserv",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Laje de reservatório",
+      "linha_de_comando": "lajereserv",
+      "abreviatura": "LR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Parede de contenção",
+      "linha_de_comando": "paredecont",
+      "abreviatura": "PAR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Parede de reservatório",
+      "linha_de_comando": "paredereserv",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Remover reservatório dos elementos",
+      "linha_de_comando": "remreserv",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Reservatórios",
+      "comando": "Reservatórios do pavimento",
+      "linha_de_comando": "reservpav",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Símbolos",
+      "comando": "Criar símbolo",
+      "linha_de_comando": "criasimbolo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Símbolos",
+      "comando": "Inserir símbolo",
+      "linha_de_comando": "simbolo",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Adicionar trechos",
+      "linha_de_comando": "aditrecho",
+      "abreviatura": "VV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Aplicar vínculos em vigas",
+      "linha_de_comando": "vinculos",
+      "abreviatura": "APV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Associar viga",
+      "linha_de_comando": "associarviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Contraflecha",
+      "linha_de_comando": "cf",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Converter vigas em barras ",
+      "linha_de_comando": "convvb",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Converter vigas em cargas lineares",
+      "linha_de_comando": "convvcl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Copiar vigas para outros pavimentos",
+      "linha_de_comando": "copiavig",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Corte na forma",
+      "linha_de_comando": "corteforma",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Desassociar viga",
+      "linha_de_comando": "desassociarviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Dividir",
+      "linha_de_comando": "div",
+      "abreviatura": "DV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Engastar todas as vigas",
+      "linha_de_comando": "engtodasvigas",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Engastar viga",
+      "linha_de_comando": "engviga",
+      "abreviatura": "EV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Fixar seção da viga",
+      "linha_de_comando": "fixviga",
+      "abreviatura": "FS",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Fixar seção da viga por trecho",
+      "linha_de_comando": "fixtrecho",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Furo",
+      "linha_de_comando": "furoviga",
+      "abreviatura": "IF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Inverter orientação das vigas",
+      "linha_de_comando": "invviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Remover corte na forma",
+      "linha_de_comando": "remcorteforma",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Remover nós",
+      "linha_de_comando": "elimno",
+      "abreviatura": "EN",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Rotular todas as vigas",
+      "linha_de_comando": "rottodasvigas",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Rotular viga",
+      "linha_de_comando": "rotviga",
+      "abreviatura": "RV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Semirrígido",
+      "linha_de_comando": "semirrigido",
+      "abreviatura": "SR",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Unificar",
+      "linha_de_comando": "unif",
+      "abreviatura": "UV",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga",
+      "linha_de_comando": "viga",
+      "abreviatura": "V",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga de fundação",
+      "linha_de_comando": "vigafund",
+      "abreviatura": "VF",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga genérica",
+      "linha_de_comando": "vigag",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga genérica inclinada",
+      "linha_de_comando": "vigagincl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga inclinada",
+      "linha_de_comando": "vigaincl",
+      "abreviatura": "VI",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga metálica",
+      "linha_de_comando": "vigam",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas",
+      "comando": "Viga metálica inclinada",
+      "linha_de_comando": "vigamincl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Adicionar trechos",
+      "linha_de_comando": "aditrecho",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Aplicar vínculos em vigas pré-moldadas",
+      "linha_de_comando": "vinculospre",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Associar viga",
+      "linha_de_comando": "associarviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Converter vigas em barras ",
+      "linha_de_comando": "convvb",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Converter vigas em cargas lineares",
+      "linha_de_comando": "convvcl",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Copiar vigas para outros pavimentos",
+      "linha_de_comando": "copiavig",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Corte na forma",
+      "linha_de_comando": "corteforma",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Desassociar viga",
+      "linha_de_comando": "desassociarviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Dividir",
+      "linha_de_comando": "div",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Fixar seção da viga",
+      "linha_de_comando": "fixviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Furo",
+      "linha_de_comando": "furoviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Inverter orientação das vigas",
+      "linha_de_comando": "invviga",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Remover corte na forma",
+      "linha_de_comando": "remcorteforma",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Remover nós",
+      "linha_de_comando": "elimno",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Rotular viga",
+      "linha_de_comando": "rotviga",
+      "abreviatura": "RVPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Semirrígido em viga pré-moldada",
+      "linha_de_comando": "semirrigidopre",
+      "abreviatura": "SRPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Unificar",
+      "linha_de_comando": "unif",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Vigas pré-moldadas",
+      "comando": "Viga pré-moldada",
+      "linha_de_comando": "vigapre",
+      "abreviatura": "VPM",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Afastar",
+      "linha_de_comando": "afastar",
+      "abreviatura": "",
+      "tecla": "F2 - afastar"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Aproximar",
+      "linha_de_comando": "aproximar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Atualizar",
+      "linha_de_comando": "redesenhar",
+      "abreviatura": "",
+      "tecla": "F7 - redesenhar"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Atualizar relação do aço",
+      "linha_de_comando": "atualra",
+      "abreviatura": "ARA",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Deslocar",
+      "linha_de_comando": "deslocar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Enquadrar",
+      "linha_de_comando": "enquadrar",
+      "abreviatura": "",
+      "tecla": "Nenhuma"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Zoom",
+      "linha_de_comando": "zoom",
+      "abreviatura": "",
+      "tecla": "F5 - zoom"
+    },
+    {
+      "categoria": "Visualizar",
+      "comando": "Zoom anterior",
+      "linha_de_comando": "zant",
+      "abreviatura": "",
+      "tecla": "F6 - zant"
+    }
+  ]
+}

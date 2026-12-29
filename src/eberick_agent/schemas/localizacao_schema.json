@@ -1,0 +1,566 @@
+{
+  "title": "Localização",
+  "class": "Qt672QWindowIcon",
+  "controls": [
+    {
+      "type": "TitleBar",
+      "name": "",
+      "aid": "",
+      "cls": "",
+      "val": "Localização",
+      "en": true,
+      "rect": [
+        639,
+        263,
+        1275,
+        298
+      ]
+    },
+    {
+      "type": "MenuBar",
+      "name": "Sistema",
+      "aid": "MenuBar",
+      "cls": "",
+      "val": null,
+      "en": true,
+      "rect": [
+        619,
+        269,
+        647,
+        297
+      ]
+    },
+    {
+      "type": "MenuItem",
+      "name": "Sistema",
+      "aid": "",
+      "cls": "",
+      "val": null,
+      "en": true,
+      "rect": [
+        619,
+        269,
+        647,
+        297
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "Fechar",
+      "aid": "",
+      "cls": "",
+      "val": null,
+      "en": true,
+      "rect": [
+        1233,
+        260,
+        1277,
+        298
+      ]
+    },
+    {
+      "type": "Group",
+      "name": "Posição",
+      "aid": "",
+      "cls": "QGroupBox",
+      "val": "",
+      "en": true,
+      "rect": [
+        633,
+        311,
+        1262,
+        386
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Posicionamento do projeto",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        646,
+        345,
+        944,
+        373
+      ]
+    },
+    {
+      "type": "ComboBox",
+      "name": "Posição",
+      "aid": "",
+      "cls": "QComboBox",
+      "val": "Posição local e norte de projeto",
+      "en": true,
+      "rect": [
+        951,
+        345,
+        1247,
+        373
+      ]
+    },
+    {
+      "type": "Group",
+      "name": "Modelos",
+      "aid": "",
+      "cls": "QGroupBox",
+      "val": "",
+      "en": true,
+      "rect": [
+        633,
+        394,
+        981,
+        782
+      ]
+    },
+    {
+      "type": "List",
+      "name": "",
+      "aid": "",
+      "cls": "QListWidget",
+      "val": "",
+      "en": true,
+      "rect": [
+        646,
+        428,
+        966,
+        768
+      ]
+    },
+    {
+      "type": "ListItem",
+      "name": "Nativo",
+      "aid": "",
+      "cls": "",
+      "val": "",
+      "en": true,
+      "rect": [
+        649,
+        430,
+        964,
+        450
+      ]
+    },
+    {
+      "type": "ListItem",
+      "name": "Exemplo de IFC de arquitetura",
+      "aid": "",
+      "cls": "",
+      "val": "",
+      "en": true,
+      "rect": [
+        649,
+        450,
+        964,
+        470
+      ]
+    },
+    {
+      "type": "Group",
+      "name": "Deslocamento do modelo",
+      "aid": "",
+      "cls": "QGroupBox",
+      "val": "",
+      "en": true,
+      "rect": [
+        988,
+        394,
+        1262,
+        584
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada X",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        428,
+        1095,
+        458
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": false,
+      "rect": [
+        1103,
+        428,
+        1219,
+        458
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        428,
+        1247,
+        458
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada Y",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        465,
+        1095,
+        495
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": false,
+      "rect": [
+        1103,
+        465,
+        1219,
+        495
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        465,
+        1247,
+        495
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada Z",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        503,
+        1095,
+        533
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": false,
+      "rect": [
+        1103,
+        503,
+        1219,
+        533
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        503,
+        1247,
+        533
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Rotação",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        540,
+        1095,
+        570
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": false,
+      "rect": [
+        1103,
+        540,
+        1219,
+        570
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "°",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        540,
+        1247,
+        570
+      ]
+    },
+    {
+      "type": "Group",
+      "name": "Posição do terreno",
+      "aid": "",
+      "cls": "QGroupBox",
+      "val": "",
+      "en": true,
+      "rect": [
+        988,
+        591,
+        1262,
+        781
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada X",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        625,
+        1095,
+        655
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": true,
+      "rect": [
+        1103,
+        625,
+        1219,
+        655
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        625,
+        1247,
+        655
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada Y",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        663,
+        1095,
+        693
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": true,
+      "rect": [
+        1103,
+        663,
+        1219,
+        693
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        663,
+        1247,
+        693
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Coordenada Z",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        700,
+        1095,
+        730
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": true,
+      "rect": [
+        1103,
+        700,
+        1219,
+        730
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "cm",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        700,
+        1247,
+        730
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "Rotação",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1001,
+        738,
+        1095,
+        768
+      ]
+    },
+    {
+      "type": "Edit",
+      "name": "0.00",
+      "aid": "",
+      "cls": "QLineEdit",
+      "val": "0.00",
+      "en": true,
+      "rect": [
+        1103,
+        738,
+        1219,
+        768
+      ]
+    },
+    {
+      "type": "Text",
+      "name": "°",
+      "aid": "",
+      "cls": "QLabel",
+      "val": null,
+      "en": true,
+      "rect": [
+        1226,
+        738,
+        1247,
+        768
+      ]
+    },
+    {
+      "type": "Group",
+      "name": "",
+      "aid": "",
+      "cls": "QDialogButtonBox",
+      "val": "",
+      "en": true,
+      "rect": [
+        896,
+        789,
+        1160,
+        822
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "Fechar",
+      "aid": "",
+      "cls": "QPushButton",
+      "val": "",
+      "en": true,
+      "rect": [
+        1066,
+        789,
+        1160,
+        822
+      ]
+    },
+    {
+      "type": "Button",
+      "name": "Ajuda",
+      "aid": "",
+      "cls": "QPushButton",
+      "val": "",
+      "en": true,
+      "rect": [
+        1168,
+        789,
+        1262,
+        822
+      ]
+    }
+  ]
+}

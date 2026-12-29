@@ -1,0 +1,329 @@
+{
+  "dialog": "Plano de corte",
+  "class": "Qt672QWindowIcon",
+  "models": [
+    "Exemplo de IFC de arquitetura"
+  ],
+  "scope_options": [
+    "Todos os objetos",
+    "Apenas os objetos dos grupos definidos"
+  ],
+  "personalizar_subdialog": {
+    "title": "Elementos 3D",
+    "class": "Qt672QWindowIcon",
+    "controls": [
+      {
+        "type": "TitleBar",
+        "name": "",
+        "aid": "",
+        "cls": "",
+        "toggle": null,
+        "rect": [
+          716,
+          233,
+          1196,
+          268
+        ]
+      },
+      {
+        "type": "MenuBar",
+        "name": "Sistema",
+        "aid": "MenuBar",
+        "cls": "",
+        "toggle": null,
+        "rect": [
+          696,
+          239,
+          724,
+          267
+        ]
+      },
+      {
+        "type": "MenuItem",
+        "name": "Sistema",
+        "aid": "",
+        "cls": "",
+        "toggle": null,
+        "rect": [
+          696,
+          239,
+          724,
+          267
+        ]
+      },
+      {
+        "type": "Button",
+        "name": "Fechar",
+        "aid": "",
+        "cls": "",
+        "toggle": null,
+        "rect": [
+          1153,
+          230,
+          1197,
+          268
+        ]
+      },
+      {
+        "type": "Group",
+        "name": "",
+        "aid": "RibbonMainWindow.TQtPlanoCorteEmPlantaForm.TElementosModeloDialog.buttonBox",
+        "cls": "QDialogButtonBox",
+        "toggle": null,
+        "rect": [
+          849,
+          823,
+          1044,
+          856
+        ]
+      },
+      {
+        "type": "Button",
+        "name": "OK",
+        "aid": "",
+        "cls": "QPushButton",
+        "toggle": null,
+        "rect": [
+          849,
+          823,
+          943,
+          856
+        ]
+      },
+      {
+        "type": "Button",
+        "name": "Cancelar",
+        "aid": "",
+        "cls": "QPushButton",
+        "toggle": null,
+        "rect": [
+          950,
+          823,
+          1044,
+          856
+        ]
+      },
+      {
+        "type": "Tree",
+        "name": "",
+        "aid": "",
+        "cls": "TQtCustomTreeView",
+        "toggle": null,
+        "rect": [
+          710,
+          281,
+          1183,
+          815
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Elementos 3D",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          731,
+          284,
+          1052,
+          304
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Modelo IFC",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          750,
+          304,
+          1053,
+          324
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Viga",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          324,
+          1053,
+          344
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Parte de elemento de construção",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          344,
+          1053,
+          364
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Elemento construtivo genérico",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          364,
+          1053,
+          384
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Revestimento",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          384,
+          1053,
+          404
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Porta",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          404,
+          1053,
+          424
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Dispositivo de movimentação de fluxo",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          424,
+          1053,
+          444
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Elemento terminal",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          444,
+          1053,
+          464
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Elemento de mobília",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          464,
+          1053,
+          484
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Membro",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          484,
+          1053,
+          504
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Terreno",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          504,
+          1053,
+          524
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Laje",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          524,
+          1053,
+          544
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Parede",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          544,
+          1053,
+          564
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Parede padrão",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          564,
+          1053,
+          584
+        ]
+      },
+      {
+        "type": "TreeItem",
+        "name": "Janela",
+        "aid": "",
+        "cls": "",
+        "toggle": 1,
+        "rect": [
+          769,
+          584,
+          1053,
+          604
+        ]
+      }
+    ]
+  }
+}

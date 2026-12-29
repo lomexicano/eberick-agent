@@ -1,0 +1,452 @@
+{
+  "controls": [
+    {
+      "id": 201,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        21,
+        45,
+        458,
+        198
+      ],
+      "subtype": "GroupBox",
+      "text": "Escala"
+    },
+    {
+      "id": 202,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        35,
+        68,
+        398,
+        19
+      ],
+      "text": "O DXF lido deve ser convertido para a escala do croqui."
+    },
+    {
+      "id": 203,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        35,
+        88,
+        210,
+        25
+      ],
+      "subtype": "AutoRadioButton",
+      "text": "Não converter",
+      "checked": false
+    },
+    {
+      "id": 204,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        35,
+        118,
+        206,
+        25
+      ],
+      "subtype": "AutoRadioButton",
+      "text": "Converter logo após a leitura",
+      "checked": true
+    },
+    {
+      "id": 205,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        35,
+        149,
+        210,
+        25
+      ],
+      "subtype": "AutoRadioButton",
+      "text": "Converter automaticamente",
+      "checked": false
+    },
+    {
+      "id": 206,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        55,
+        179,
+        188,
+        16
+      ],
+      "text": "Escala do desenho original"
+    },
+    {
+      "id": 207,
+      "class": "ComboBox",
+      "enabled": false,
+      "rect": [
+        246,
+        173,
+        165,
+        26
+      ],
+      "label": "Escala do desenho original",
+      "items": [
+        "1:1",
+        "1:2",
+        "1:5",
+        "1:10",
+        "1:20",
+        "1:25",
+        "1:30",
+        "1:40",
+        "1:50",
+        "1:75",
+        "1:100",
+        "1:200"
+      ],
+      "selected_index": 0
+    },
+    {
+      "id": 208,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        55,
+        205,
+        188,
+        16
+      ],
+      "text": "Unidade do desenho original"
+    },
+    {
+      "id": 209,
+      "class": "ComboBox",
+      "enabled": false,
+      "rect": [
+        246,
+        201,
+        165,
+        26
+      ],
+      "label": "Unidade do desenho original",
+      "items": [
+        "Metros",
+        "Centímetros",
+        "Milímetros"
+      ],
+      "selected_index": 0
+    },
+    {
+      "id": 220,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        21,
+        250,
+        458,
+        95
+      ],
+      "subtype": "GroupBox",
+      "text": "Níveis de desenho"
+    },
+    {
+      "id": 221,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        35,
+        279,
+        221,
+        25
+      ],
+      "subtype": "AutoRadioButton",
+      "text": "Manter do desenho original",
+      "checked": false
+    },
+    {
+      "id": 222,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        35,
+        311,
+        161,
+        19
+      ],
+      "subtype": "AutoRadioButton",
+      "text": "Inserir todos no nível",
+      "checked": true
+    },
+    {
+      "id": 223,
+      "class": "ComboBox",
+      "enabled": true,
+      "rect": [
+        197,
+        308,
+        169,
+        26
+      ],
+      "label": "",
+      "items": [
+        "0",
+        "Arquitetura",
+        "Cotas",
+        "CR-Cabos de protensão",
+        "CR-Cortes",
+        "CR-Estacas dos Blocos",
+        "CR-Faixas protendidas",
+        "CR-Hachuras das Lajes",
+        "CR-Indicações",
+        "CR-Lajes",
+        "CR-Maciços",
+        "CR-Muros",
+        "CR-Núcleos rígidos",
+        "CR-Paredes",
+        "CR-Paredes de alvenaria",
+        "CR-Pilares",
+        "CR-Pilares genéricos",
+        "CR-Pilares pré-moldados",
+        "CR-Região de trabalho",
+        "CR-Telas soldadas",
+        "CR-Textos dos elementos",
+        "CR-Vigas",
+        "CR-Vigas genéricas",
+        "CR-Vigas pré-moldadas",
+        "Descrição da armadura",
+        "DI-Barras inferiores",
+        "DI-Barras no corte",
+        "DI-Cabo de protensão",
+        "DI-Cotas do cabo de protensão",
+        "DI-Dados gráfico",
+        "DI-Deformada",
+        "DI-Deslocamento elevado",
+        "DI-Deslocamento médio",
+        "DI-Deslocamento pequeno",
+        "DI-Diagrama",
+        "DI-Diagrama faixa protendida",
+        "DI-Eixos",
+        "DI-Envoltória",
+        "DI-Estacas",
+        "DI-Faixa inferior",
+        "DI-Faixa média",
+        "DI-Faixa protendida",
+        "DI-Faixa superior",
+        "DI-Forma",
+        "DI-Hachura faixa momento negativo",
+        "DI-Hachura faixa momento positivo",
+        "DI-Limite gráfico",
+        "DI-Limites tensões faixa",
+        "DI-Pórtico",
+        "DI-Resistência",
+        "DI-Seção",
+        "DI-Seção inferior",
+        "DI-Setas",
+        "DI-Texto pórtico",
+        "DI-Textos",
+        "DI-Título",
+        "DT-Arm complementar",
+        "DT-Arm de distribuição",
+        "DT-Armadura",
+        "DT-ARMADURA NEG",
+        "DT-Armadura negativa",
+        "DT-Armadura positiva",
+        "DT-Barras na forma",
+        "DT-Barras no corte",
+        "DT-Barras rebatidas",
+        "DT-Cabos de protensão",
+        "DT-Cotas",
+        "DT-Cotas do perfil vertical dos cabos",
+        "DT-Erros",
+        "DT-Estribos na forma",
+        "DT-Forma",
+        "DT-Hachura blocos em corte",
+        "DT-Hachura blocos em planta",
+        "DT-Hachura detalhe pilares",
+        "DT-Hachura escadas em corte",
+        "DT-Hachura estacas em corte",
+        "DT-Hachura estacas em planta",
+        "DT-Hachura forma vigas",
+        "DT-Hachura intersecção vigas",
+        "DT-Hachura pilar em laje",
+        "DT-Hachura sapatas em corte",
+        "DT-Hachura sapatas em planta",
+        "DT-Hachura seção pilares",
+        "DT-Hachura seção vigas",
+        "DT-Hachura tubulões em corte",
+        "DT-Hachura tubulões em planta",
+        "DT-Hachura viga corte escada",
+        "DT-Hachura viga em laje",
+        "DT-Hachura vista pilares",
+        "DT-Indicações",
+        "DT-Pontilhado",
+        "DT-Relação do aço",
+        "DT-Seção dos pilares",
+        "DT-Texto do ferro",
+        "DT-Textos",
+        "DT-Título",
+        "EIXOS",
+        "FO-Aberturas",
+        "FO-Cargas de parede",
+        "FO-Contraflechas",
+        "FO-Cortes",
+        "FO-Cotas",
+        "FO-Eixos",
+        "FO-Elementos cortados",
+        "FO-Elementos em vista",
+        "FO-Elementos externos em corte",
+        "FO-Estacas dos blocos",
+        "FO-Hachura das sapatas",
+        "FO-Hachura dos blocos",
+        "FO-Hachura laje",
+        "FO-Hachura laje com elevação negativa",
+        "FO-Hachura laje com elevação positiva",
+        "FO-Hachura parede de alvenaria",
+        "FO-Hachura parede de concreto",
+        "FO-Hachura pilar genérico morre",
+        "FO-Hachura pilar genérico nasce",
+        "FO-Hachura pilar genérico passa",
+        "FO-Hachura pilar PM morre",
+        "FO-Hachura pilar PM nasce",
+        "FO-Hachura pilar PM passa",
+        "FO-Hachura pilar que morre",
+        "FO-Hachura pilar que nasce",
+        "FO-Hachura pilar que passa",
+        "FO-Hachura viga",
+        "FO-Hachura viga chata ou invertida",
+        "FO-Hachura viga de fundação",
+        "FO-Hachura viga genérica",
+        "FO-Hachura viga genérica chata ou invertida",
+        "FO-Hachura viga genérica inclinada",
+        "FO-Hachura viga inclinada",
+        "FO-Hachura viga PM",
+        "FO-Hachura viga PM chata ou invertida",
+        "FO-Hachuras",
+        "FO-Hachuras das lajes",
+        "FO-Hachuras dos elementos externos em corte",
+        "FO-Hachuras dos pilares",
+        "FO-Indicações",
+        "FO-Níveis",
+        "FO-Núcleos rígidos",
+        "FO-Paredes de alvenaria",
+        "FO-Pilares",
+        "FO-Pilares genéricos",
+        "FO-Pilares pré-moldados",
+        "FO-Regiões maciças",
+        "FO-Seção das fundações",
+        "FO-Textos das lajes",
+        "FO-Textos das vigas",
+        "FO-Textos dos pilares",
+        "FO-Títulos",
+        "FO-Vigas",
+        "FO-Vigas genéricas",
+        "FO-Vigas pré-moldadas",
+        "LC-Cotas",
+        "LC-Eixos",
+        "LC-Estacas dos blocos",
+        "LC-Hachuras das sapatas",
+        "LC-Hachuras dos blocos",
+        "LC-Hachuras dos pilares",
+        "LC-Seção das fundações",
+        "LC-Seção dos pilares",
+        "LC-Tabelas",
+        "LC-Textos",
+        "LC-Textos das tabelas",
+        "Textos armaduras"
+      ],
+      "selected_index": 1
+    },
+    {
+      "id": 224,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        374,
+        308,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Novo..."
+    },
+    {
+      "id": 230,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        21,
+        354,
+        458,
+        60
+      ],
+      "subtype": "GroupBox",
+      "text": "Opções:"
+    },
+    {
+      "id": 232,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        39,
+        376,
+        269,
+        25
+      ],
+      "subtype": "AutoCheckBox",
+      "text": "Importar hachuras",
+      "checked": false
+    },
+    {
+      "id": 1,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        182,
+        421,
+        94,
+        29
+      ],
+      "subtype": "DefPushButton",
+      "text": "OK"
+    },
+    {
+      "id": 2,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        284,
+        421,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Cancelar"
+    },
+    {
+      "id": 9,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        385,
+        421,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Ajuda"
+    }
+  ],
+  "subdialog_buttons": [
+    {
+      "id": 224,
+      "text": "Novo...",
+      "enabled": true
+    }
+  ],
+  "framework": "MFC",
+  "title": "DXF",
+  "size": [
+    503,
+    470
+  ]
+}

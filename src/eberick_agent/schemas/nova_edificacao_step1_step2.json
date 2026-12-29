@@ -1,0 +1,108 @@
+{
+  "step1": {
+    "default_dir": "C:\\Users\\Eduardo\\Documents\\",
+    "changed_dir_verified": "C:\\Users\\Eduardo\\Desktop\\testes eberick\\prj\\",
+    "modelo_options": [
+      "Configuração do último projeto aberto",
+      "Configuração inicial do programa"
+    ]
+  },
+  "step2": {
+    "dropdowns": {
+      "Tipo": {
+        "selected": "Residencial",
+        "options_count": 10,
+        "options_sample": [
+          "Residencial",
+          "Comercial",
+          "Corporativo",
+          "Educação e Cultura",
+          "Saúde",
+          "Industrial e Logística",
+          "Infraestrutura Urbana e Saneamento",
+          "Esporte e Lazer",
+          "Público e Institucional",
+          "Uso Misto e Complexos Urbanos"
+        ]
+      },
+      "Categoria": {
+        "selected": "Multifamiliar/Condomínios",
+        "options_count": 4,
+        "options_sample": [
+          "Alto Padrão",
+          "Habitação Social",
+          "Multifamiliar/Condomínios",
+          "Unifamiliar"
+        ]
+      },
+      "Iniciativa": {
+        "selected": "Privada",
+        "options_count": 3,
+        "options_sample": [
+          "Pública",
+          "Privada",
+          "Parceria Público-Privada (PPP)"
+        ]
+      },
+      "País": {
+        "selected": "Brasil",
+        "options_count": 2,
+        "options_sample": [
+          "Brasil",
+          "Outro"
+        ]
+      },
+      "Estado": {
+        "selected": "Acre (AC)",
+        "options_count": 10,
+        "options_sample": [
+          "Acre (AC)",
+          "Alagoas (AL)",
+          "Amapá (AP)",
+          "Amazonas (AM)",
+          "Bahia (BA)",
+          "Ceará (CE)",
+          "Distrito Federal (DF)",
+          "Espírito Santo (ES)",
+          "Goiás (GO)",
+          "Maranhão (MA)"
+        ]
+      },
+      "Município": {
+        "selected": "Acrelândia",
+        "options_count": 10,
+        "options_sample": [
+          "Acrelândia",
+          "Assis Brasil",
+          "Brasiléia",
+          "Bujari",
+          "Capixaba",
+          "Cruzeiro do Sul",
+          "Epitaciolândia",
+          "Feijó",
+          "Jordão",
+          "Mâncio Lima"
+        ]
+      }
+    },
+    "validated_table": {
+      "Empreendimento": "",
+      "Nome do empreendimento": "Teste_Step1_Step2",
+      "Tipo": "Residencial",
+      "Categoria": "Multifamiliar/Condomínios",
+      "Iniciativa": "Privada",
+      "Localização": "",
+      "Endereço": "",
+      "País": "Brasil",
+      "Estado": "Acre (AC)",
+      "Município": "Acrelândia",
+      "Cliente": "",
+      "ID": "581BEDB1-431A-47F0-AF90-C1911302CC36",
+      "Autor": "",
+      "CREA": "",
+      "Arquivo": "",
+      "Nome": "Teste_Step1_Step2",
+      "Caminho": "C:\\Users\\Eduardo\\Desktop\\testes eberick\\prj\\"
+    }
+  }
+}

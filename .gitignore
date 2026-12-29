@@ -1,0 +1,39 @@
+# Python / Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+
+# Arquivos de projetos pessoais, clientes e binários CAD/BIM sensíveis
+*.prj
+*.ifc
+*.q3d
+*.oq3d
+*.dwg
+*.dxf
+*.pdf
+*.bak
+*.tmp
+*.log
+
+# Imagens e capturas geradas em testes (mantém apenas o ícone do plugin!)
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+!assets/logo.svg
+
+# Pastas temporárias / workflows locais
+workflows/
+scratch/
+prj/
+.env
+.vscode/
+.idea/
+

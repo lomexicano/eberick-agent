@@ -1,0 +1,14 @@
+{
+  "name": "eberick-agent",
+  "displayName": "AltoQi Eberick Agent",
+  "version": "0.1.0",
+  "description": "CLI, MCP Server, IFC analyzer, DXF floor-plan extractor, and CRQ structural generation skills for AltoQi Eberick.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Analise o arquivo IFC e extraia os níveis de pavimentos e plantas baixas em DXF",
+    "Crie uma nova edificação no Eberick com os pavimentos do IFC, vincule o modelo e gere os planos de corte",
+    "Gere os croquis de lançamento estrutural (arquivos .crq) e importe nos pavimentos do Eberick"
+  ],
+  "author": "lomexicano",
+  "repository": "https://github.com/lomexicano/eberick-agent"
+}

@@ -1,0 +1,1082 @@
+{
+  "steps": [
+    {
+      "step": 1,
+      "schema": {
+        "framework": "Qt6",
+        "title": "Nova edificação (passo 1 de 3)",
+        "size": [
+          945,
+          711
+        ],
+        "controls": [
+          {
+            "control_type": "Button",
+            "class": "",
+            "automation_id": "",
+            "text": "Fechar",
+            "enabled": true,
+            "rect": [
+              892,
+              1,
+              44,
+              38
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton0",
+            "text": "<< Voltar",
+            "enabled": false,
+            "rect": [
+              523,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton1",
+            "text": "Avançar >>",
+            "enabled": false,
+            "rect": [
+              625,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QGroupBox",
+            "automation_id": "",
+            "text": "Identificação",
+            "enabled": true,
+            "rect": [
+              35,
+              64,
+              875,
+              105
+            ]
+          },
+          {
+            "control_type": "Text",
+            "class": "QLabel",
+            "automation_id": "",
+            "text": "Nome:",
+            "enabled": true,
+            "rect": [
+              48,
+              97,
+              45,
+              30
+            ]
+          },
+          {
+            "control_type": "Edit",
+            "class": "QLineEdit",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              116,
+              97,
+              780,
+              30
+            ]
+          },
+          {
+            "control_type": "Text",
+            "class": "QLabel",
+            "automation_id": "",
+            "text": "Criar em:",
+            "enabled": true,
+            "rect": [
+              48,
+              135,
+              60,
+              20
+            ]
+          },
+          {
+            "control_type": "Text",
+            "class": "QLabel",
+            "automation_id": "",
+            "text": "C:\\Users\\Eduardo\\Documents\\",
+            "enabled": true,
+            "rect": [
+              116,
+              135,
+              780,
+              20
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QGroupBox",
+            "automation_id": "",
+            "text": "Modelo",
+            "enabled": true,
+            "rect": [
+              35,
+              176,
+              875,
+              75
+            ]
+          },
+          {
+            "control_type": "Text",
+            "class": "QLabel",
+            "automation_id": "",
+            "text": "Critérios de projeto:",
+            "enabled": true,
+            "rect": [
+              48,
+              210,
+              130,
+              28
+            ]
+          },
+          {
+            "control_type": "ComboBox",
+            "class": "QComboBox",
+            "automation_id": "",
+            "text": "Modelo",
+            "enabled": true,
+            "rect": [
+              186,
+              210,
+              710,
+              28
+            ],
+            "items": []
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "qt_wizard_cancel",
+            "text": "Cancelar",
+            "enabled": true,
+            "rect": [
+              726,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton5",
+            "text": "Ajuda",
+            "enabled": true,
+            "rect": [
+              827,
+              655,
+              94,
+              33
+            ]
+          }
+        ],
+        "subdialog_buttons": []
+      }
+    },
+    {
+      "step": 2,
+      "schema": {
+        "framework": "Qt6",
+        "title": "Nova edificação (passo 2 de 3)",
+        "size": [
+          945,
+          711
+        ],
+        "controls": [
+          {
+            "control_type": "Button",
+            "class": "",
+            "automation_id": "",
+            "text": "Fechar",
+            "enabled": true,
+            "rect": [
+              892,
+              1,
+              44,
+              38
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton0",
+            "text": "<< Voltar",
+            "enabled": true,
+            "rect": [
+              523,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton1",
+            "text": "Avançar >>",
+            "enabled": true,
+            "rect": [
+              625,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QGroupBox",
+            "automation_id": "",
+            "text": "Propriedades da edificação",
+            "enabled": true,
+            "rect": [
+              35,
+              64,
+              875,
+              550
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QtTreePropertyBrowser",
+            "automation_id": "",
+            "text": "Propriedades da edificação",
+            "enabled": true,
+            "rect": [
+              48,
+              97,
+              848,
+              503
+            ]
+          },
+          {
+            "control_type": "Tree",
+            "class": "QtPropertyEditorView",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              48,
+              97,
+              848,
+              503
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Empreendimento",
+            "enabled": true,
+            "rect": [
+              70,
+              100,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              100,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Nome do empreendimento",
+            "enabled": true,
+            "rect": [
+              88,
+              125,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              125,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Tipo",
+            "enabled": true,
+            "rect": [
+              88,
+              150,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              150,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Categoria",
+            "enabled": true,
+            "rect": [
+              88,
+              175,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              175,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Iniciativa",
+            "enabled": true,
+            "rect": [
+              88,
+              200,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              200,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Localização",
+            "enabled": true,
+            "rect": [
+              88,
+              225,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              225,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Endereço",
+            "enabled": true,
+            "rect": [
+              107,
+              250,
+              164,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              250,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "País",
+            "enabled": true,
+            "rect": [
+              107,
+              275,
+              164,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              275,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Estado",
+            "enabled": true,
+            "rect": [
+              107,
+              300,
+              164,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              300,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Município",
+            "enabled": true,
+            "rect": [
+              107,
+              325,
+              164,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              325,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Cliente",
+            "enabled": true,
+            "rect": [
+              88,
+              350,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              350,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "ID",
+            "enabled": true,
+            "rect": [
+              88,
+              375,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "C849EE58-61A2-4359-8630-9CD034B1E0FB",
+            "enabled": true,
+            "rect": [
+              271,
+              375,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Autor",
+            "enabled": true,
+            "rect": [
+              70,
+              400,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              400,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Autor",
+            "enabled": true,
+            "rect": [
+              88,
+              425,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              425,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "CREA",
+            "enabled": true,
+            "rect": [
+              88,
+              450,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              450,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Arquivo",
+            "enabled": true,
+            "rect": [
+              70,
+              475,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              475,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Nome",
+            "enabled": true,
+            "rect": [
+              88,
+              500,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Teste_Wizard_CLI",
+            "enabled": true,
+            "rect": [
+              271,
+              500,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Caminho",
+            "enabled": true,
+            "rect": [
+              88,
+              525,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "C:\\Users\\Eduardo\\Documents\\",
+            "enabled": true,
+            "rect": [
+              271,
+              525,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "qt_wizard_cancel",
+            "text": "Cancelar",
+            "enabled": true,
+            "rect": [
+              726,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton5",
+            "text": "Ajuda",
+            "enabled": true,
+            "rect": [
+              827,
+              655,
+              94,
+              33
+            ]
+          }
+        ],
+        "subdialog_buttons": []
+      },
+      "empty_validation_popup": {
+        "title": "AltoQi Eberick 2026 Infinity",
+        "texts": [
+          "Fechar",
+          "O campo Nome do empreendimento não pode estar vazio e deve ser preenchido com um valor válido.",
+          "OK"
+        ]
+      }
+    },
+    {
+      "step": 3,
+      "schema": {
+        "framework": "Qt6",
+        "title": "Nova edificação (passo 2 de 3)",
+        "size": [
+          945,
+          711
+        ],
+        "controls": [
+          {
+            "control_type": "Button",
+            "class": "",
+            "automation_id": "",
+            "text": "Fechar",
+            "enabled": true,
+            "rect": [
+              892,
+              1,
+              44,
+              38
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton0",
+            "text": "<< Voltar",
+            "enabled": true,
+            "rect": [
+              523,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton1",
+            "text": "Avançar >>",
+            "enabled": true,
+            "rect": [
+              625,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QGroupBox",
+            "automation_id": "",
+            "text": "Propriedades da edificação",
+            "enabled": true,
+            "rect": [
+              35,
+              64,
+              875,
+              550
+            ]
+          },
+          {
+            "control_type": "Group",
+            "class": "QtTreePropertyBrowser",
+            "automation_id": "",
+            "text": "Propriedades da edificação",
+            "enabled": true,
+            "rect": [
+              48,
+              97,
+              848,
+              503
+            ]
+          },
+          {
+            "control_type": "Tree",
+            "class": "QtPropertyEditorView",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              48,
+              97,
+              848,
+              503
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Empreendimento",
+            "enabled": true,
+            "rect": [
+              70,
+              100,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              100,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Autor",
+            "enabled": true,
+            "rect": [
+              70,
+              125,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              125,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Autor",
+            "enabled": true,
+            "rect": [
+              88,
+              150,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              150,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "CREA",
+            "enabled": true,
+            "rect": [
+              88,
+              175,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              175,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Arquivo",
+            "enabled": true,
+            "rect": [
+              70,
+              200,
+              201,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "",
+            "enabled": true,
+            "rect": [
+              271,
+              200,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Nome",
+            "enabled": true,
+            "rect": [
+              88,
+              225,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Teste_Wizard_CLI",
+            "enabled": true,
+            "rect": [
+              271,
+              225,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "Caminho",
+            "enabled": true,
+            "rect": [
+              88,
+              250,
+              183,
+              25
+            ]
+          },
+          {
+            "control_type": "TreeItem",
+            "class": "",
+            "automation_id": "",
+            "text": "C:\\Users\\Eduardo\\Documents\\",
+            "enabled": true,
+            "rect": [
+              271,
+              250,
+              623,
+              25
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "qt_wizard_cancel",
+            "text": "Cancelar",
+            "enabled": true,
+            "rect": [
+              726,
+              655,
+              94,
+              33
+            ]
+          },
+          {
+            "control_type": "Button",
+            "class": "QPushButton",
+            "automation_id": "__qt__passive_wizardbutton5",
+            "text": "Ajuda",
+            "enabled": true,
+            "rect": [
+              827,
+              655,
+              94,
+              33
+            ]
+          }
+        ],
+        "subdialog_buttons": []
+      }
+    }
+  ]
+}

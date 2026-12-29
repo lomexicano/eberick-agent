@@ -1,0 +1,482 @@
+{
+  "mid_pavimento_inferior": {
+    "controls": [
+      {
+        "id": 801,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          20,
+          42,
+          400,
+          90
+        ],
+        "subtype": "GroupBox",
+        "text": "Dados da barra"
+      },
+      {
+        "id": 802,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          32,
+          69,
+          78,
+          16
+        ],
+        "text": "Largura"
+      },
+      {
+        "id": 803,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          145,
+          64,
+          66,
+          25
+        ],
+        "label": "Largura",
+        "value": "0"
+      },
+      {
+        "id": 804,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          217,
+          69,
+          21,
+          16
+        ],
+        "text": "cm"
+      },
+      {
+        "id": 805,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          32,
+          100,
+          101,
+          16
+        ],
+        "text": "Nível inferior"
+      },
+      {
+        "id": 806,
+        "class": "ComboBox",
+        "enabled": true,
+        "rect": [
+          145,
+          96,
+          186,
+          26
+        ],
+        "label": "Nível inferior",
+        "items": [
+          "Baldrame"
+        ],
+        "selected_index": 0
+      },
+      {
+        "id": 1,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          20,
+          142,
+          94,
+          29
+        ],
+        "subtype": "DefPushButton",
+        "text": "OK"
+      },
+      {
+        "id": 2,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          122,
+          142,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Cancelar"
+      },
+      {
+        "id": 817,
+        "class": "Button",
+        "enabled": false,
+        "rect": [
+          223,
+          142,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Desenho..."
+      },
+      {
+        "id": 9,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          324,
+          142,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Ajuda"
+      }
+    ],
+    "subdialog_buttons": [],
+    "framework": "MFC",
+    "title": "Barra",
+    "size": [
+      439,
+      191
+    ]
+  },
+  "ajustar_degraus": {
+    "controls": [
+      {
+        "id": 120,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          307,
+          48,
+          184,
+          120
+        ],
+        "subtype": "GroupBox",
+        "text": "Geometria"
+      },
+      {
+        "id": 119,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          324,
+          80,
+          45,
+          16
+        ],
+        "text": "Piso"
+      },
+      {
+        "id": 103,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          388,
+          73,
+          60,
+          25
+        ],
+        "label": "Piso",
+        "value": "30"
+      },
+      {
+        "id": 116,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          452,
+          80,
+          23,
+          16
+        ],
+        "text": "cm"
+      },
+      {
+        "id": 118,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          324,
+          107,
+          60,
+          16
+        ],
+        "text": "Espelho"
+      },
+      {
+        "id": 104,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          388,
+          101,
+          60,
+          25
+        ],
+        "label": "Espelho",
+        "value": "50"
+      },
+      {
+        "id": 115,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          452,
+          107,
+          23,
+          16
+        ],
+        "text": "cm"
+      },
+      {
+        "id": 117,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          324,
+          136,
+          60,
+          16
+        ],
+        "text": "1ª Face"
+      },
+      {
+        "id": 105,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          388,
+          130,
+          60,
+          25
+        ],
+        "label": "1ª Face",
+        "value": "20"
+      },
+      {
+        "id": 114,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          452,
+          136,
+          23,
+          16
+        ],
+        "text": "cm"
+      },
+      {
+        "id": 112,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          307,
+          178,
+          184,
+          160
+        ],
+        "subtype": "GroupBox",
+        "text": "Ajustar"
+      },
+      {
+        "id": 111,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          324,
+          210,
+          45,
+          16
+        ],
+        "text": "Fixar:"
+      },
+      {
+        "id": 106,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          388,
+          207,
+          83,
+          25
+        ],
+        "subtype": "AutoRadioButton",
+        "text": "Piso",
+        "checked": true
+      },
+      {
+        "id": 107,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          388,
+          230,
+          83,
+          25
+        ],
+        "subtype": "AutoRadioButton",
+        "text": "Espelho",
+        "checked": false
+      },
+      {
+        "id": 110,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          324,
+          266,
+          53,
+          16
+        ],
+        "text": "Múltiplos"
+      },
+      {
+        "id": 108,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          388,
+          262,
+          60,
+          25
+        ],
+        "label": "Múltiplos",
+        "value": "0.01"
+      },
+      {
+        "id": 113,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          452,
+          266,
+          23,
+          16
+        ],
+        "text": "cm"
+      },
+      {
+        "id": 109,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          352,
+          296,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Ajustar"
+      },
+      {
+        "id": 1,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          89,
+          480,
+          94,
+          29
+        ],
+        "subtype": "DefPushButton",
+        "text": "OK"
+      },
+      {
+        "id": 2,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          193,
+          480,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Cancelar"
+      },
+      {
+        "id": 9,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          295,
+          480,
+          94,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Ajuda"
+      }
+    ],
+    "subdialog_buttons": [],
+    "framework": "MFC",
+    "title": "Ajustar degraus",
+    "size": [
+      508,
+      526
+    ]
+  },
+  "plus_nova_escada": {
+    "controls": [
+      {
+        "id": -1,
+        "class": "Static",
+        "enabled": true,
+        "rect": [
+          22,
+          57,
+          44,
+          16
+        ],
+        "text": "Nome"
+      },
+      {
+        "id": 801,
+        "class": "Edit",
+        "enabled": true,
+        "rect": [
+          73,
+          52,
+          225,
+          25
+        ],
+        "label": "Nome",
+        "value": "E1"
+      },
+      {
+        "id": 1,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          70,
+          91,
+          85,
+          29
+        ],
+        "subtype": "DefPushButton",
+        "text": "OK"
+      },
+      {
+        "id": 2,
+        "class": "Button",
+        "enabled": true,
+        "rect": [
+          164,
+          91,
+          85,
+          29
+        ],
+        "subtype": "PushButton",
+        "text": "Cancelar"
+      }
+    ],
+    "subdialog_buttons": [],
+    "framework": "MFC",
+    "title": "Escada",
+    "size": [
+      319,
+      144
+    ]
+  }
+}
