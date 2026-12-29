@@ -1,0 +1,160 @@
+{
+  "controls": [
+    {
+      "id": 635,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        20,
+        48,
+        300,
+        178
+      ],
+      "subtype": "GroupBox",
+      "text": "Processamento"
+    },
+    {
+      "id": 532,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        69,
+        72,
+        225,
+        16
+      ],
+      "text": "Construir modelo estrutural"
+    },
+    {
+      "id": 531,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        69,
+        102,
+        225,
+        16
+      ],
+      "text": "Calcular painéis de lajes"
+    },
+    {
+      "id": 530,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        69,
+        133,
+        225,
+        16
+      ],
+      "text": "Processar pórtico espacial"
+    },
+    {
+      "id": 633,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        69,
+        164,
+        225,
+        16
+      ],
+      "text": "Dimensionar elementos estruturais"
+    },
+    {
+      "id": 638,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        69,
+        194,
+        225,
+        16
+      ],
+      "text": "Calcular deslocamentos"
+    },
+    {
+      "id": 636,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        20,
+        224,
+        300,
+        41
+      ],
+      "subtype": "GroupBox",
+      "text": ""
+    },
+    {
+      "id": 529,
+      "class": "Static",
+      "enabled": true,
+      "rect": [
+        31,
+        240,
+        284,
+        16
+      ],
+      "text": "Estrutura processada com avisos"
+    },
+    {
+      "id": 924,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        123,
+        310,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Resultados"
+    },
+    {
+      "id": 9,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        223,
+        310,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Ajuda"
+    },
+    {
+      "id": 1,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        24,
+        310,
+        94,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "OK"
+    },
+    {
+      "id": 105,
+      "class": "OWL_Gauge",
+      "enabled": true,
+      "rect": [
+        23,
+        274,
+        294,
+        31
+      ],
+      "text": "%d%%"
+    }
+  ],
+  "subdialog_buttons": [],
+  "framework": "MFC",
+  "title": "Análise da estrutura",
+  "size": [
+    339,
+    358
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "controls": [
+    {
+      "id": 634,
+      "class": "SysTabControl32",
+      "enabled": true,
+      "rect": [
+        22,
+        43,
+        509,
+        560
+      ],
+      "text": ""
+    },
+    {
+      "id": 1,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        23,
+        607,
+        98,
+        29
+      ],
+      "subtype": "DefPushButton",
+      "text": "OK"
+    },
+    {
+      "id": 644,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        123,
+        607,
+        98,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Imprimir..."
+    },
+    {
+      "id": 631,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        223,
+        607,
+        101,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Relatórios..."
+    },
+    {
+      "id": 1347,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        325,
+        607,
+        96,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Diagnóstico..."
+    },
+    {
+      "id": 9,
+      "class": "Button",
+      "enabled": true,
+      "rect": [
+        423,
+        607,
+        108,
+        29
+      ],
+      "subtype": "PushButton",
+      "text": "Ajuda"
+    },
+    {
+      "id": -1,
+      "class": "RichEdit20A",
+      "enabled": true,
+      "rect": [
+        30,
+        83,
+        486,
+        511
+      ],
+      "text": "Cargas verticais:\r\n   Peso próprio = 25.04 tf\r\n   Adicional = 9.98 tf\r\n   Acidental = 12.49 tf\r\n   Total = 47.51 tf\r\n   Área aproximada = 71.13 m²\r\n   Relação = 667.90 kgf/m²\r\n\r\nAVISO: Relação de carga por área não usual para edifícios\r\n\r\nDeslocamento horizontal máximo do centro de massa (Vento):\r\n   X+ = 0.00 cm (limite 0.21)\r\n   X- = 0.00 cm (limite 0.21)\r\n   Y+ = 0.00 cm (limite 0.21)\r\n   Y- = 0.00 cm (limite 0.21)\r\n\r\nDeslocamento relativo máximo do centro de massa (Vento):\r\n   Baldrame - X+ = 0.00 cm (limite 0.18)\r\n\r\nVerificação de estabilidade (Gama-Z):\r\n   Forças horizontais devido ao vento desabilitadas\r\n\r\nAVISO: Não foi realizada verificação de estabilidade global\r\n\r\nAnálise de 2ª ordem:\r\n   Processo P-Delta\r\n   Deslocamentos no topo da edificação:\r\n   Acidental: 0.10 »» 0.10 (+1.44%)"
+    }
+  ],
+  "subdialog_buttons": [
+    {
+      "id": 644,
+      "text": "Imprimir...",
+      "enabled": true
+    },
+    {
+      "id": 631,
+      "text": "Relatórios...",
+      "enabled": true
+    },
+    {
+      "id": 1347,
+      "text": "Diagnóstico...",
+      "enabled": true
+    }
+  ],
+  "framework": "MFC",
+  "title": "Análise Estática Linear",
+  "size": [
+    548,
+    656
+  ]
+}

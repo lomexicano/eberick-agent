@@ -3335,6 +3335,372 @@ class EberickDriver:
                     self.close_dialog(ph)
             raise
 
+    # ------------------------------------------------------------------
+    # Análise Estrutural (Processar), Erros de Dimensionamento e Relatórios
+    # ------------------------------------------------------------------
+
+    DIMENSIONAR_XY = (475, 118)
+    RELATORIOS_ANALISE_XY = (1010, 118)
+    DIAGNOSTICO_REL_XY = (1110, 118)
+    PLANILHA_RESUMO_XY = (1302, 110)
+    PLANILHA_CARGAS_FUND_XY = (1390, 110)
+    PLANILHA_DIAGNOSTICO_XY = (1490, 110)
+
+    def _bring_to_front_maximized(self):
+        """Ensure Eberick main window is maximized and focused (even if Excel/Browser opened over it)."""
+        try:
+            win32gui.ShowWindow(self.main_hwnd, win32con.SW_MAXIMIZE)
+            self.win_uia.set_focus()
+        except Exception:
+            self.focus()
+        safe_sleep(0.25)
+
+    def process_structure(
+        self,
+        analise_estatica=True,
+        etapas_construtivas=False,
+        dimensionar=True,
+        verificar_redistribuicao=True,
+        flechas_portico=True,
+        flechas_portico_fissurada=True,
+        flechas_lajes=True,
+        flechas_lajes_fissurada=True,
+        dinamica_portico=False,
+        dinamica_lajes=False,
+        generate_diagnostico=False,
+        apply=False,
+        timeout=300.0,
+    ):
+        """
+        Configures and runs 'Estrutura -> Análise -> Processar' ('Análise da estrutura' #32770),
+        waits for processing completion (id=1 'OK' / id=924 'Resultados' enabled), reads status
+        (id=529) + 'Análise Estática Linear' RichEdit20A results text & 'Avisos' tab!
+        Default apply=False performs dry-run (configures checkboxes and cancels).
+        """
+        check_abort()
+        self.ensure_project_open()
+        self.cancel_all()
+        self._bring_to_front_maximized()
+        mouse.click(coords=self.ESTRUTURA_TAB_XY)
+        safe_sleep(0.25)
+
+        before = {h for h, _, _ in self.list_dialogs()}
+        mouse.click(coords=self.PROCESSAR_XY)
+        safe_sleep(0.6)
+        dlgs = [(h, t, c) for h, t, c in self.list_dialogs() if h not in before]
+        if not dlgs:
+            raise RuntimeError("Diálogo 'Análise da estrutura' (Processar) não abriu.")
+        dh, dt, _ = dlgs[0]
+
+        opts_applied = {}
+        try:
+            opts_applied["analise_estatica"] = self.set_checkbox(dh, 102, bool(analise_estatica))
+            opts_applied["etapas_construtivas"] = self.set_checkbox(dh, 103, bool(etapas_construtivas))
+            opts_applied["dimensionar"] = self.set_checkbox(dh, 104, bool(dimensionar))
+            opts_applied["verificar_redistribuicao"] = self.set_checkbox(dh, 107, bool(verificar_redistribuicao))
+            opts_applied["flechas_portico"] = self.set_checkbox(dh, 109, bool(flechas_portico))
+            if flechas_portico:
+                self.click_button(dh, 111 if flechas_portico_fissurada else 110)
+                opts_applied["flechas_portico_rigidez"] = "fissurada" if flechas_portico_fissurada else "configurada"
+            opts_applied["flechas_lajes"] = self.set_checkbox(dh, 112, bool(flechas_lajes))
+            if flechas_lajes:
+                self.click_button(dh, 114 if flechas_lajes_fissurada else 113)
+                opts_applied["flechas_lajes_rigidez"] = "fissurada" if flechas_lajes_fissurada else "configurada"
+            opts_applied["dinamica_portico"] = self.set_checkbox(dh, 118, bool(dinamica_portico))
+            opts_applied["dinamica_lajes"] = self.set_checkbox(dh, 119, bool(dinamica_lajes))
+
+            if not apply:
+                self.close_dialog(dh)
+                return {
+                    "action": "process_structure",
+                    "options": opts_applied,
+                    "applied_mode": "dry-run (fechado com Cancelar; passe --apply para processar)",
+                }
+
+            # Click OK (id=1) to start processing!
+            self.click_button(dh, 1)
+            safe_sleep(0.5)
+
+            # Wait for 2nd 'Análise da estrutura' progress dialog to appear and finish (OK id=1 enabled)
+            prog_hwnd = None
+            status_text = ""
+            end = time.time() + timeout
+            while time.time() < end:
+                check_abort()
+                cur = self.list_dialogs()
+                for h, t, c in cur:
+                    if h != dh and "análise da estrutura" in (t or "").lower():
+                        prog_hwnd = h
+                        break
+                if prog_hwnd:
+                    ok_h = self._find_visible_ctrl(prog_hwnd, 1)
+                    res_h = self._find_visible_ctrl(prog_hwnd, 924)
+                    st_h = self._find_visible_ctrl(prog_hwnd, 529)
+                    if st_h:
+                        status_text = get_win_text(st_h).strip()
+                    if (ok_h and win32gui.IsWindowEnabled(ok_h)) or (res_h and win32gui.IsWindowEnabled(res_h)):
+                        break
+                safe_sleep(0.4)
+
+            if not prog_hwnd:
+                raise RuntimeError("Timeout aguardando conclusão do processamento ('Análise da estrutura').")
+
+            results_text = ""
+            avisos_items = []
+            # Open 'Resultados' (id=924) -> 'Análise Estática Linear'
+            res_btn = self._find_visible_ctrl(prog_hwnd, 924)
+            if res_btn and win32gui.IsWindowEnabled(res_btn):
+                before_r = {h for h, _, _ in self.list_dialogs()}
+                self.click_button(prog_hwnd, 924)
+                safe_sleep(0.7)
+                r_dlgs = [(h, t, c) for h, t, c in self.list_dialogs() if h not in before_r]
+                if r_dlgs:
+                    rh = r_dlgs[0][0]
+                    try:
+                        # Read RichEdit20A on Tab 0 ('Resultados')
+                        def cb_re(ch, _):
+                            nonlocal results_text
+                            if win32gui.IsWindowVisible(ch) and win32gui.GetClassName(ch).lower() in ("richedit20a", "richedit20w", "edit"):
+                                txt = get_win_text(ch)
+                                if len(txt) > len(results_text):
+                                    results_text = txt
+                        win32gui.EnumChildWindows(rh, cb_re, None)
+
+                        # Switch to Tab 1 ('Avisos') if present on SysTabControl32 id=634
+                        tc_h = self._find_visible_ctrl(rh, 634)
+                        if tc_h:
+                            try:
+                                tw = self.app_w32.window(handle=tc_h).wrapper_object()
+                                if tw.tab_count() > 1:
+                                    tw.select(1)
+                                    safe_sleep(0.3)
+                                    def cb_av(ch, _):
+                                        if win32gui.IsWindowVisible(ch):
+                                            cls = win32gui.GetClassName(ch).lower()
+                                            if cls == "systreeview32":
+                                                tv = self.app_w32.window(handle=ch).wrapper_object()
+                                                def w(n, d=0):
+                                                    avisos_items.append(("  " * d) + n.text())
+                                                    try:
+                                                        n.expand()
+                                                    except Exception:
+                                                        pass
+                                                    for k in n.children():
+                                                        w(k, d + 1)
+                                                rn = tv.tree_root()
+                                                while rn is not None:
+                                                    w(rn)
+                                                    rn = rn.next_item() if hasattr(rn, "next_item") else None
+                                            elif cls in ("richedit20a", "richedit20w", "edit"):
+                                                txt = get_win_text(ch).strip()
+                                                if txt and txt != results_text.strip():
+                                                    avisos_items.extend([l.strip() for l in txt.splitlines() if l.strip()])
+                                    win32gui.EnumChildWindows(rh, cb_av, None)
+                            except Exception:
+                                pass
+
+                        if generate_diagnostico:
+                            diag_btn = self._find_visible_ctrl(rh, 1347)
+                            if diag_btn and win32gui.IsWindowEnabled(diag_btn):
+                                self.click_button(rh, 1347)
+                                safe_sleep(2.5)
+                                self._bring_to_front_maximized()
+                    finally:
+                        self.close_dialog(rh)
+                        safe_sleep(0.25)
+
+            # Close 'Análise da estrutura' progress summary via OK (id=1)
+            if win32gui.IsWindow(prog_hwnd) and win32gui.IsWindowVisible(prog_hwnd):
+                self.click_button(prog_hwnd, 1)
+                safe_sleep(0.4)
+
+            return {
+                "action": "process_structure",
+                "options": opts_applied,
+                "applied_mode": "OK (processamento concluído)",
+                "status_text": status_text,
+                "results_text": results_text,
+                "avisos": avisos_items,
+            }
+        except Exception:
+            if win32gui.IsWindow(dh) and win32gui.IsWindowVisible(dh):
+                self.close_dialog(dh)
+            raise
+
+    def get_sizing_errors(self, close_after=True, timeout=60.0):
+        """
+        Runs 'Estrutura -> Dimensionamento -> Dimensionar elementos' (Todos + OK),
+        locates the floating 'Dimensionamento dos elementos' ('OWL_Window:F') window,
+        expands its SysTreeView32 (id=1001), and returns every element's ELU/rebar errors
+        (Erro Dxx + per-bar Erro Axx details) as structured JSON!
+        """
+        check_abort()
+        self.ensure_project_open()
+        self.cancel_all()
+        self._bring_to_front_maximized()
+        mouse.click(coords=self.ESTRUTURA_TAB_XY)
+        safe_sleep(0.25)
+
+        def find_err_window():
+            found = []
+            def cb(h, _):
+                try:
+                    if win32gui.IsWindowVisible(h):
+                        _, p = win32process.GetWindowThreadProcessId(h)
+                        if p == self.pid and "dimensionamento dos elementos" in get_win_text(h).lower():
+                            found.append(h)
+                except Exception:
+                    pass
+            win32gui.EnumWindows(cb, None)
+            return found[0] if found else None
+
+        # Close any stale floating 'Dimensionamento dos elementos' first
+        old_w = find_err_window()
+        if old_w:
+            win32gui.PostMessage(old_w, win32con.WM_CLOSE, 0, 0)
+            safe_sleep(0.25)
+
+        before = {h for h, _, _ in self.list_dialogs()}
+        mouse.click(coords=self.DIMENSIONAR_XY)
+        safe_sleep(0.55)
+        dlgs = [(h, t, c) for h, t, c in self.list_dialogs() if h not in before]
+        if not dlgs:
+            raise RuntimeError("Diálogo 'Dimensionar elementos' não abriu.")
+        dh = dlgs[0][0]
+        self.click_button(dh, 202)  # Todos
+        safe_sleep(0.2)
+        self.click_button(dh, 1)    # OK
+
+        # Wait for 'Cálculo' progress dialog (if any) to close and floating error window to appear
+        err_hwnd = None
+        end = time.time() + timeout
+        saw_calc = False
+        while time.time() < end:
+            check_abort()
+            err_hwnd = find_err_window()
+            if err_hwnd:
+                break
+            cur = self.list_dialogs()
+            if any("cálculo" in (t or "").lower() or "calculo" in (t or "").lower() for _, t, _ in cur):
+                saw_calc = True
+                safe_sleep(0.3)
+                continue
+            # If modal dialog closed and no progress / no error window after 2s -> 0 sizing errors!
+            if not any(h == dh for h, _, _ in cur):
+                safe_sleep(1.5 if not saw_calc else 0.8)
+                err_hwnd = find_err_window()
+                break
+            safe_sleep(0.25)
+
+        if not err_hwnd:
+            return {"action": "get_sizing_errors", "total_elements_with_errors": 0, "errors": []}
+
+        # Expand and read SysTreeView32 (id=1001) inside 'Dimensionamento dos elementos'
+        tvs = []
+        win32gui.EnumChildWindows(
+            err_hwnd,
+            lambda ch, _: tvs.append(ch) if win32gui.GetClassName(ch) == "SysTreeView32" else None,
+            None,
+        )
+        errors_list = []
+        raw_tree = []
+        if tvs:
+            tv = self.app_w32.window(handle=tvs[0]).wrapper_object()
+
+            def expand_all(node, depth=0):
+                txt = (node.text() or "").strip()
+                raw_tree.append({"depth": depth, "text": txt})
+                try:
+                    node.expand()
+                    safe_sleep(0.05)
+                except Exception:
+                    pass
+                kids = []
+                for ch in node.children():
+                    kids.append(expand_all(ch, depth + 1))
+                return {"text": txt, "children": kids}
+
+            rn = tv.tree_root()
+            while rn is not None:
+                floor_obj = expand_all(rn, 0)
+                fl_name = floor_obj["text"]
+                for el_node in floor_obj["children"]:
+                    el_name = el_node["text"]
+                    for err_node in el_node["children"]:
+                        errors_list.append({
+                            "pavimento": fl_name,
+                            "elemento": el_name,
+                            "erro": err_node["text"],
+                            "detalhes": [d["text"] for d in err_node["children"]],
+                        })
+                rn = rn.next_item() if hasattr(rn, "next_item") else None
+
+        if close_after:
+            win32gui.PostMessage(err_hwnd, win32con.WM_CLOSE, 0, 0)
+            safe_sleep(0.25)
+
+        return {
+            "action": "get_sizing_errors",
+            "total_elements_with_errors": len(errors_list),
+            "errors": errors_list,
+        }
+
+    def generate_eberick_report(self, report_kind="diagnostico", analysis_item=None, wait_s=3.5):
+        """
+        Triggers native Eberick HTML/XLSX report generation from the 'Estrutura' ribbon:
+          - report_kind='diagnostico'       -> Relatórios -> Diagnóstico da estrutura (Diagnostico_estrutura.html)
+          - report_kind='analise'           -> Relatórios da análise -> <analysis_item> (ex: 'Mensagens da análise', 'Verificação de estabilidade (Gama-Z)', 'Análise P-Delta', 'Cargas nas fundações')
+          - report_kind='planilha_cargas'   -> Planilhas -> Cargas nas fundações (Projeto_CargasFundacao.xlsx)
+          - report_kind='planilha_diag'     -> Planilhas -> Diagnóstico da estrutura (.xlsx)
+        """
+        check_abort()
+        self.ensure_project_open()
+        self.cancel_all()
+        self._bring_to_front_maximized()
+        mouse.click(coords=self.ESTRUTURA_TAB_XY)
+        safe_sleep(0.25)
+
+        rk = report_kind.strip().lower()
+        if rk == "diagnostico":
+            mouse.click(coords=self.DIAGNOSTICO_REL_XY)
+        elif rk == "analise":
+            target = (analysis_item or "Mensagens da análise").strip().lower()
+            mouse.click(coords=self.RELATORIOS_ANALISE_XY)
+            safe_sleep(0.4)
+            clicked = None
+            for ph in self._find_qt_popups():
+                for mi in self.app_uia.window(handle=ph).descendants(control_type="MenuItem"):
+                    txt = (mi.window_text() or "").strip()
+                    if target in txt.lower():
+                        mr = mi.rectangle()
+                        if mr.left > 0 and mr.top > 0:
+                            mouse.click(coords=(mr.mid_point().x, mr.mid_point().y))
+                            clicked = txt
+                            break
+                if clicked:
+                    break
+            if not clicked:
+                send_keys("{ESC}", pause=0.05)
+                raise ValueError(f"Relatório '{analysis_item}' não encontrado em Relatórios da análise.")
+        elif rk == "planilha_cargas":
+            mouse.click(coords=self.PLANILHA_CARGAS_FUND_XY)
+        elif rk == "planilha_diag":
+            mouse.click(coords=self.PLANILHA_DIAGNOSTICO_XY)
+        else:
+            raise ValueError(f"report_kind inválido: '{report_kind}'.")
+
+        # Wait for any transient 'Cálculo' progress dialog to finish
+        end = time.time() + max(wait_s, 15.0)
+        safe_sleep(0.8)
+        while time.time() < end:
+            cur = self.list_dialogs()
+            if not any("cálculo" in (t or "").lower() or "calculo" in (t or "").lower() for _, t, _ in cur):
+                break
+            safe_sleep(0.4)
+        safe_sleep(1.0)
+        self._bring_to_front_maximized()
+        return {"action": "generate_eberick_report", "report_kind": report_kind, "analysis_item": analysis_item}
+
     def select_desenho_tab(self, pavimento_name):
         """Activate an already-open 'Desenho-<pavimento>' tab and focus its CAD canvas."""
         check_abort()

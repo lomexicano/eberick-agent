@@ -672,6 +672,98 @@ def cmd_presize(args):
                 print(f"  - {c['floor']}: {c['crq_path']} ({c['pillars']} pilares, {c['vigas']} vigas)")
 
 
+def cmd_analyze_process(args):
+    drv = _connect(quiet=True)
+    res = drv.process_structure(
+        analise_estatica=(not args.no_elu),
+        etapas_construtivas=args.etapas,
+        dimensionar=(not args.no_dim),
+        verificar_redistribuicao=(not args.no_redist),
+        flechas_portico=(not args.no_flechas_portico),
+        flechas_portico_fissurada=(not args.rigidez_configurada),
+        flechas_lajes=(not args.no_flechas_lajes),
+        flechas_lajes_fissurada=(not args.rigidez_configurada),
+        dinamica_portico=args.dinamica_portico,
+        dinamica_lajes=args.dinamica_lajes,
+        generate_diagnostico=args.diagnostico,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_analyze_errors(args):
+    drv = _connect(quiet=True)
+    res = drv.get_sizing_errors(close_after=(not args.keep_open))
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"=== Erros de Dimensionamento ({res['total_elements_with_errors']} elemento(s)) ===")
+        for e in res["errors"]:
+            print(f"  - [{e['pavimento']}] {e['elemento']}: {e['erro']}")
+            for d in e.get("detalhes") or []:
+                print(f"      * {d}")
+
+
+def cmd_analyze_report(args):
+    from eberick_agent.core.report_parser import (
+        find_project_docs_dir,
+        parse_diagnostico_html,
+        parse_mensagens_analise_html,
+        render_executive_report_md,
+    )
+
+    sizing_errs = None
+    if args.refresh or args.include_errors:
+        drv = _connect(quiet=True)
+        if args.refresh:
+            drv.generate_eberick_report("diagnostico")
+            drv.generate_eberick_report("analise", "Mensagens da análise")
+        if args.include_errors:
+            sizing_errs = drv.get_sizing_errors(close_after=True)
+
+    target = os.path.abspath(args.path)
+    diag = None
+    mensagens = None
+    if os.path.isfile(target) and target.lower().endswith(".html"):
+        if "mensagens" in os.path.basename(target).lower():
+            mensagens = parse_mensagens_analise_html(target)
+        else:
+            diag = parse_diagnostico_html(target)
+    else:
+        docs_dir = find_project_docs_dir(target)
+        if not docs_dir:
+            raise FileNotFoundError(
+                f"Pasta 'Documentos\\Eberick' com relatórios HTML não encontrada a partir de: {target}"
+            )
+        dp = os.path.join(docs_dir, "Diagnostico_estrutura.html")
+        mp = os.path.join(docs_dir, "Mensagens_da_analise.html")
+        if os.path.exists(dp):
+            diag = parse_diagnostico_html(dp)
+        if os.path.exists(mp):
+            mensagens = parse_mensagens_analise_html(mp)
+
+    out = {"diagnostico": diag, "mensagens_analise": mensagens, "erros_dimensionamento": sizing_errs}
+    md_text = render_executive_report_md(diag=diag, sizing_errors=sizing_errs)
+
+    if args.out_md:
+        mp_out = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp_out) or ".", exist_ok=True)
+        with open(mp_out, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        out["saved_md"] = mp_out
+    if args.out_json:
+        jp_out = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp_out) or ".", exist_ok=True)
+        with open(jp_out, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp_out
+
+    if args.json:
+        _out(out, True)
+    else:
+        print(md_text)
+
+
 def cmd_run_cad(args):
     drv = _connect(quiet=True)
     fields = _parse_kv_list(args.set) if args.set else None
@@ -1261,6 +1353,36 @@ def build_parser():
     p_pre.add_argument("--out-json", help="Salvar memória de cálculo e dimensões em JSON")
     p_pre.add_argument("--out-crq-dir", help="Exportar arquivos .crq pré-dimensionados por pavimento nesta pasta")
     p_pre.set_defaults(func=cmd_presize)
+
+    # analyze (Processamento estrutural, erros de dimensionamento ELU e relatórios/flechas ELS!)
+    p_an = sub.add_parser("analyze", help="Processamento estrutural ('Processar'), erros de dimensionamento (ELU) e extração de diagnóstico/flechas (ELS)")
+    sp_an = p_an.add_subparsers(dest="an_cmd", required=True)
+
+    p_ap = sp_an.add_parser("process", help="[Eberick] Configura e dispara 'Análise -> Processar' e lê resultados/avisos (dry-run sem --apply)")
+    p_ap.add_argument("--no-elu", action="store_true", help="Desmarcar 'Análise estática linear'")
+    p_ap.add_argument("--etapas", action="store_true", help="Marcar 'Verificação das etapas construtivas'")
+    p_ap.add_argument("--no-dim", action="store_true", help="Desmarcar 'Dimensionamento dos elementos'")
+    p_ap.add_argument("--no-redist", action="store_true", help="Desmarcar 'Verificar limites de redistribuição em nós semirrígidos'")
+    p_ap.add_argument("--no-flechas-portico", action="store_true", help="Desmarcar 'Determinação dos deslocamentos do pórtico' (ELS-DEF)")
+    p_ap.add_argument("--no-flechas-lajes", action="store_true", help="Desmarcar 'Determinação dos deslocamentos das lajes' (ELS-DEF)")
+    p_ap.add_argument("--rigidez-configurada", action="store_true", help="Adotar rigidez configurada em vez de calcular rigidez fissurada")
+    p_ap.add_argument("--dinamica-portico", action="store_true", help="Marcar 'Análise dinâmica do pórtico' (ELS-VE)")
+    p_ap.add_argument("--dinamica-lajes", action="store_true", help="Marcar 'Análise dinâmica das lajes' (ELS-VE)")
+    p_ap.add_argument("--diagnostico", action="store_true", help="Gerar 'Diagnóstico da estrutura' automaticamente ao concluir")
+    p_ap.add_argument("--apply", action="store_true", help="Confirmar OK e executar o processamento (sem --apply faz dry-run)")
+    p_ap.set_defaults(func=cmd_analyze_process)
+
+    p_ae = sp_an.add_parser("errors", help="[Eberick] Executa 'Dimensionar elementos' e extrai a árvore completa de erros (Erro Dxx + bitolas Axx)")
+    p_ae.add_argument("--keep-open", action="store_true", help="Manter a janela 'Dimensionamento dos elementos' aberta ao final")
+    p_ae.set_defaults(func=cmd_analyze_errors)
+
+    p_ar = sp_an.add_parser("report", help="[Offline/Online] Extrai diagnóstico, flechas ELS e erros de dimensionamento em JSON e Markdown executivo")
+    p_ar.add_argument("path", help="Pasta do projeto Eberick, arquivo .prj, ou caminho direto de 'Diagnostico_estrutura.html'")
+    p_ar.add_argument("--refresh", action="store_true", help="[Eberick] Regerar 'Diagnóstico da estrutura' e 'Mensagens da análise' no Eberick antes de ler")
+    p_ar.add_argument("--include-errors", action="store_true", help="[Eberick] Consultar também 'Dimensionar elementos' para listar erros Dxx/Axx individuais")
+    p_ar.add_argument("--out-json", help="Salvar JSON estruturado")
+    p_ar.add_argument("--out-md", help="Salvar relatório executivo em Markdown")
+    p_ar.set_defaults(func=cmd_analyze_report)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")

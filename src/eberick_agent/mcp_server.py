@@ -514,6 +514,95 @@ def eberick_config_get(grupo: str, item: str, tab: Optional[str] = None, all_tab
 
 
 @mcp.tool()
+def eberick_analyze_process(
+    analise_estatica: bool = True,
+    dimensionar: bool = True,
+    flechas_portico: bool = True,
+    flechas_lajes: bool = True,
+    rigidez_fissurada: bool = True,
+    dinamica_portico: bool = False,
+    dinamica_lajes: bool = False,
+    generate_diagnostico: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Configura e dispara 'Estrutura -> Análise -> Processar' ('Análise da estrutura'), aguarda
+    conclusão e lê o resumo de 'Análise Estática Linear' (cargas, Gama-Z, P-Delta, avisos).
+    Dry-run por padrão; passe apply=True para processar."""
+    return _drv().process_structure(
+        analise_estatica=analise_estatica,
+        dimensionar=dimensionar,
+        flechas_portico=flechas_portico,
+        flechas_portico_fissurada=rigidez_fissurada,
+        flechas_lajes=flechas_lajes,
+        flechas_lajes_fissurada=rigidez_fissurada,
+        dinamica_portico=dinamica_portico,
+        dinamica_lajes=dinamica_lajes,
+        generate_diagnostico=generate_diagnostico,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_analyze_errors(close_after: bool = True) -> Dict[str, Any]:
+    """Executa 'Dimensionar elementos' (Todos + OK) e extrai a árvore completa de erros
+    ELU/armadura (Erro Dxx + detalhes por bitola Erro Axx) por pavimento e elemento."""
+    return _drv().get_sizing_errors(close_after=close_after)
+
+
+@mcp.tool()
+def eberick_analyze_report(
+    project_path_or_html: str,
+    refresh_in_eberick: bool = False,
+    include_sizing_errors: bool = False,
+    out_md: Optional[str] = None,
+) -> Dict[str, Any]:
+    """[Offline/Online] Extrai indicadores estruturados de Diagnostico_estrutura.html e
+    Mensagens_da_analise.html (cargas, Gama-Z, consumo de materiais, resumo de dimensionamento,
+    todas as flechas ELS-DEF fora do limite NBR 6118) e gera relatório executivo em Markdown."""
+    from eberick_agent.core.report_parser import (
+        find_project_docs_dir,
+        parse_diagnostico_html,
+        parse_mensagens_analise_html,
+        render_executive_report_md,
+    )
+    sizing_errs = None
+    if refresh_in_eberick or include_sizing_errors:
+        drv = _drv()
+        if refresh_in_eberick:
+            drv.generate_eberick_report("diagnostico")
+            drv.generate_eberick_report("analise", "Mensagens da análise")
+        if include_sizing_errors:
+            sizing_errs = drv.get_sizing_errors(close_after=True)
+
+    p = os.path.abspath(project_path_or_html)
+    diag = parse_diagnostico_html(p) if (os.path.isfile(p) and p.lower().endswith(".html")) else None
+    mensagens = None
+    if diag is None:
+        docs_dir = find_project_docs_dir(p)
+        if not docs_dir:
+            raise FileNotFoundError(f"Documentos\\Eberick não encontrado em: {p}")
+        dp = os.path.join(docs_dir, "Diagnostico_estrutura.html")
+        mp = os.path.join(docs_dir, "Mensagens_da_analise.html")
+        if os.path.exists(dp):
+            diag = parse_diagnostico_html(dp)
+        if os.path.exists(mp):
+            mensagens = parse_mensagens_analise_html(mp)
+
+    md_text = render_executive_report_md(diag=diag, sizing_errors=sizing_errs)
+    if out_md:
+        mp_out = os.path.abspath(out_md)
+        os.makedirs(os.path.dirname(mp_out) or ".", exist_ok=True)
+        with open(mp_out, "w", encoding="utf-8") as f:
+            f.write(md_text)
+    return {
+        "diagnostico": diag,
+        "mensagens_analise": mensagens,
+        "erros_dimensionamento": sizing_errs,
+        "markdown_report": md_text,
+    }
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()

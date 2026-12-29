@@ -102,6 +102,9 @@ eberick-cli --json ifc align --from-ifc 400,100,0 --to-struct 0,0,0 --apply
 eberick-cli --json ifc cut-plane --group "Parede" --group "Laje" --group "Porta" --group "Janela" --group "Viga" --apply
 eberick-cli --json desenho import-dxf "Baldrame" "planta_terreo.dxf" --scale-mode auto --orig-scale 1:1 --orig-unit Centímetros
 eberick-cli --json floors import-crq "Baldrame" "examples\exemplo_completo_sintetico.crq"
+eberick-cli --json analyze process --diagnostico --apply
+eberick-cli analyze errors
+eberick-cli analyze report "caminho\do\projeto" --include-errors --out-md "relatorio_executivo.md"
 ```
 
 ### Segurança integrada
@@ -113,11 +116,12 @@ eberick-cli --json floors import-crq "Baldrame" "examples\exemplo_completo_sinte
 ## Roadmap / TO-DO (Próximas Etapas)
 
 - [x] **Motor de pré-dimensionamento e otimização geométrica (pré-CRQ):** suporte a entrada por `.ifc`, `.dxf` ou `.json`, escolha de vão usual entre pilares (`3, 4, 5, 6 m`), modo rápido por relações geométricas (`1/10`, `1/12`) e modo analítico com pórtico/esforços diretos (ELU/ELS NBR 6118) + exportação direta para `.crq`.
-- [ ] **Processamento estrutural automatizado:** disparo e monitoramento de `Análise → Processar`.
-- [ ] **Extração de esforços, avisos e erros (ELU e ELS):** leitura automatizada dos resultados de dimensionamento, flechas (e relações com o ELS), taxa de aço e elementos que não passaram.
+- [x] **Processamento estrutural automatizado:** disparo configurável e monitoramento de `Análise → Processar` (ELU, ELS-DEF flechas fissuradas, ELS-VE dinâmica) com leitura de `Resultados` e `Avisos` (`eberick-cli analyze process`).
+- [x] **Extração de avisos, erros (ELU) e flechas (ELS) + Relatório executivo inicial:** leitura da árvore completa de `Dimensionamento dos elementos` (`Erro Dxx` / `Axx` via `analyze errors`), parser de `Diagnostico_estrutura.html` e `Mensagens_da_analise.html` (flechas NBR 6118, Gama-Z, consumo de materiais) e geração de relatório Markdown (`analyze report`).
+- [ ] **Extração detalhada de esforços e taxas de armadura por elemento:** consolidação automática dos relatórios individuais (`*_Esforcos.html`, `*_Resultados.html`) de vigas, pilares, lajes e fundações.
 - [ ] **Otimização iterativa de armaduras e seções:** ajuste guiado de seções/vinculações a partir dos erros encontrados.
 - [ ] **Avaliação e racionalização de elementos:** após a otimização de armaduras, identificar elementos que estejam resistindo a pouco esforço e que não sejam essenciais para a estabilidade global do pórtico (em especial pilares e fundações), sugerindo remoções/simplificações ao projetista.
-- [ ] **Relatório executivo automatizado:** geração de relatório claro e objetivo (Markdown/HTML) com diagnóstico estrutural, pendências, resumo quantitativo e gráficos intuitivos para o projetista.
+- [ ] **Relatório executivo avançado com gráficos:** evolução do relatório Markdown para HTML interativo com gráficos intuitivos para o projetista.
 - [ ] **Geração de pranchas executivas:** automação completa da geração de pranchas executivas em DXF com formatação completa, incluindo carimbo, legendas, escalas, cotas, numeração de pavimentos, detalhes de pilares, vigas e lajes.
 - [ ] **Conferência de incompatibilidades**: Comparar as plantas do Eberick com as plantas do IFC e verificar se há diferenças, elementos estruturais visíveis, e relatar ao projetista.
 - [ ] **Conferência de pranchas**: verificar se todos os elementos das pranchas de formas estão detalhados nos elementos de detalhamento, se as dimensões são condizentes, se os detalhes estão corretos e completos, se as cotas estão corretas e completas e se todos os textos estão visíveis (evitar sobreposições).
