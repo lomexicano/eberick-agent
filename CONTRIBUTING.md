@@ -22,11 +22,12 @@ eberick-cli schema search viga
 
 ## Áreas prioritárias para contribuição
 
-1. **Pós-processamento e Relatórios (Roadmap principal):**
+1. **Pós-processamento, Racionalização e Relatórios (Roadmap principal):**
    - Automação de `Análise → Processar` e captura estruturada da janela de **Avisos e Erros** (ELU / ELS).
    - Extração de esforços, deslocamentos e taxas de armadura por elemento.
+   - Otimização iterativa de armaduras e **avaliação de elementos** (identificação de pilares/fundações subutilizados e dispensáveis para a estabilidade global do pórtico).
    - Geração de relatório resumido em Markdown/HTML para revisão rápida do projetista.
-   - Motor de pré-dimensionamento e otimização de seções/armaduras antes e depois da análise.
+   - Evolução do motor de pré-dimensionamento (`src/eberick_agent/core/presizer.py`) para otimização multi-critério.
 2. **Compatibilidade com outras versões do Eberick:**
    - Os scripts em `src/eberick_agent/crawlers/` permitem remapear diálogos, IDs de controles e abas de novas versões do Eberick gerando JSONs atualizados em `src/eberick_agent/schemas/`.
 3. **Novos elementos no formato `.crq`:**

@@ -136,6 +136,97 @@ def eberick_crq_beams(crq_path: str) -> Dict[str, Any]:
 
 
 @mcp.tool()
+def eberick_presize_from_ifc(
+    ifc_path: str,
+    mode: str = "frame",
+    target_span_cm: float = 400.0,
+    beam_ratio: float = 10.0,
+    round_h_cm: float = 5.0,
+    fck_mpa: float = 25.0,
+    storey: Optional[str] = None,
+    min_wall_thickness_cm: float = 7.0,
+    live_load_kgf_m2: float = 150.0,
+    rev_load_kgf_m2: float = 100.0,
+    out_crq_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """[Offline] Pré-dimensiona pilares, vigas e lajes a partir de um .ifc.
+    mode: 'frame' (pórtico/esforços diretos ELU+ELS NBR 6118) ou 'ratio' (rápido L/10, L/12).
+    target_span_cm: vão usual entre pilares (ex.: 300, 400, 500, 600 cm).
+    Se out_crq_dir for informado, gera diretamente os arquivos .crq por pavimento."""
+    from eberick_agent.core.presizer import (
+        export_presized_model_to_crq,
+        load_model_from_ifc,
+        place_pillars_on_model,
+        presize_model,
+    )
+    model = load_model_from_ifc(
+        ifc_path,
+        storey_filter=storey,
+        min_wall_thickness_cm=min_wall_thickness_cm,
+        default_live_load_kgf_m2=live_load_kgf_m2,
+        default_rev_load_kgf_m2=rev_load_kgf_m2,
+    )
+    place_pillars_on_model(model, target_span_cm=target_span_cm)
+    report = presize_model(
+        model,
+        mode=mode,
+        target_span_cm=target_span_cm,
+        beam_ratio=beam_ratio,
+        round_h_cm=round_h_cm,
+        fck_mpa=fck_mpa,
+    )
+    if out_crq_dir:
+        report["exported_crq"] = export_presized_model_to_crq(model, out_crq_dir)
+    return report
+
+
+@mcp.tool()
+def eberick_presize_from_dxf(
+    dxf_paths: List[str],
+    floor_names: Optional[List[str]] = None,
+    floor_height_cm: float = 300.0,
+    unit: str = "auto",
+    mode: str = "frame",
+    target_span_cm: float = 400.0,
+    beam_ratio: float = 10.0,
+    round_h_cm: float = 5.0,
+    fck_mpa: float = 25.0,
+    live_load_kgf_m2: float = 150.0,
+    rev_load_kgf_m2: float = 100.0,
+    out_crq_dir: Optional[str] = None,
+) -> Dict[str, Any]:
+    """[Offline] Pré-dimensiona pilares, vigas e lajes a partir de uma ou mais plantas .dxf.
+    mode: 'frame' (esforços diretos ELU+ELS) ou 'ratio' (rápido L/10, L/12).
+    target_span_cm: vão usual entre pilares (ex.: 300, 400, 500, 600 cm)."""
+    from eberick_agent.core.presizer import (
+        export_presized_model_to_crq,
+        load_model_from_dxf,
+        place_pillars_on_model,
+        presize_model,
+    )
+    model = load_model_from_dxf(
+        dxf_paths,
+        floor_names=floor_names,
+        floor_height_cm=floor_height_cm,
+        unit=unit,
+        default_live_load_kgf_m2=live_load_kgf_m2,
+        default_rev_load_kgf_m2=rev_load_kgf_m2,
+    )
+    place_pillars_on_model(model, target_span_cm=target_span_cm)
+    report = presize_model(
+        model,
+        mode=mode,
+        target_span_cm=target_span_cm,
+        beam_ratio=beam_ratio,
+        round_h_cm=round_h_cm,
+        fck_mpa=fck_mpa,
+    )
+    if out_crq_dir:
+        report["exported_crq"] = export_presized_model_to_crq(model, out_crq_dir)
+    return report
+
+
+@mcp.tool()
 def eberick_schema_search(query: str) -> Dict[str, Any]:
     """[Offline] Busca por palavra-chave nos 290 comandos CAD e 41 janelas de configuração
     mapeados (9.764+ controles)."""

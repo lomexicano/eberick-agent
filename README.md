@@ -89,6 +89,8 @@ Adicione ao seu arquivo de configuração MCP:
 eberick-cli ifc storeys "arquitetura.ifc"
 eberick-cli --json ifc elements "arquitetura.ifc" --storey "Térreo" --type walls --min-wall-thickness 7
 eberick-cli --json ifc plan "arquitetura.ifc" --storey "Térreo" --out-dxf "planta_terreo.dxf" --out-png "planta_terreo.png"
+eberick-cli presize --ifc "arquitetura.ifc" --mode frame --target-span 400 --out-crq-dir "saida_crq"
+eberick-cli presize --dxf "planta_terreo.dxf" --mode ratio --beam-ratio 12 --target-span 500
 eberick-cli crq beams "examples\exemplo_completo_sintetico.crq"
 eberick-cli schema search escada
 
@@ -110,10 +112,11 @@ eberick-cli --json floors import-crq "Baldrame" "examples\exemplo_completo_sinte
 
 ## Roadmap / TO-DO (Próximas Etapas)
 
-- [ ] **Motor de pré-dimensionamento e otimização geométrica (pré-CRQ):** heurísticas inteligentes para escolher seções iniciais de vigas, pilares e lajes a partir da geometria/vãos do IFC ou plantas em DXF, buscando economia e facilidade executiva.
+- [x] **Motor de pré-dimensionamento e otimização geométrica (pré-CRQ):** suporte a entrada por `.ifc`, `.dxf` ou `.json`, escolha de vão usual entre pilares (`3, 4, 5, 6 m`), modo rápido por relações geométricas (`1/10`, `1/12`) e modo analítico com pórtico/esforços diretos (ELU/ELS NBR 6118) + exportação direta para `.crq`.
 - [ ] **Processamento estrutural automatizado:** disparo e monitoramento de `Análise → Processar`.
 - [ ] **Extração de esforços, avisos e erros (ELU e ELS):** leitura automatizada dos resultados de dimensionamento, flechas (e relações com o ELS), taxa de aço e elementos que não passaram.
 - [ ] **Otimização iterativa de armaduras e seções:** ajuste guiado de seções/vinculações a partir dos erros encontrados.
+- [ ] **Avaliação e racionalização de elementos:** após a otimização de armaduras, identificar elementos que estejam resistindo a pouco esforço e que não sejam essenciais para a estabilidade global do pórtico (em especial pilares e fundações), sugerindo remoções/simplificações ao projetista.
 - [ ] **Relatório executivo automatizado:** geração de relatório claro e objetivo (Markdown/HTML) com diagnóstico estrutural, pendências, resumo quantitativo e gráficos intuitivos para o projetista.
 - [ ] **Geração de pranchas executivas:** automação completa da geração de pranchas executivas em DXF com formatação completa, incluindo carimbo, legendas, escalas, cotas, numeração de pavimentos, detalhes de pilares, vigas e lajes.
 - [ ] **Conferência de incompatibilidades**: Comparar as plantas do Eberick com as plantas do IFC e verificar se há diferenças, elementos estruturais visíveis, e relatar ao projetista.

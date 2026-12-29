@@ -22,8 +22,8 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
    - Caso haja escadas com patamar intermediário ou desníveis, insira os níveis intermediários com `eberick_floors_add_intermediate(floor=..., height_cm=..., copy_pillars=False, apply=True)`.
    - Lembre-se: a altura do intermediário é medida em relação ao pavimento **inferior**, mas lançada no pavimento **superior**.
 
-3. **Gerar os croquis em `.crq` para todos os níveis e subníveis:**
-   - Consulte a skill **`eberick-crq`** para gerar via script Python os arquivos `.crq` válidos (cabeçalho mínimo de 0 layers, `b <= h` em todos os pilares, lajes em balanço devidamente engastadas, cargas e aberturas).
+3. **Pré-dimensionar e gerar os croquis em `.crq` para todos os níveis e subníveis:**
+   - Use **`eberick_presize_from_ifc`** / **`eberick_presize_from_dxf`** (ou `eberick-cli presize --ifc ... --mode frame|ratio --target-span 400 --beam-ratio 10|12 --out-crq-dir ...`) para lançar pilares respeitando o vão usual escolhido (`300–600 cm`, fora de aberturas), calcular esforços ELU/ELS (`mode='frame'`) ou relações rápidas (`mode='ratio'`, `1/10`, `1/12`), e gerar/refinar os `.crq` com base na skill **`eberick-crq`**.
    - Deixe o vão inclinado da escada aberto no `.crq` (o `.crq` não serializa lances inclinados entre pavimentos).
 
 4. **Importar os `.crq` nos pavimentos e complementar elementos inclinados:**

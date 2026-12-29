@@ -585,6 +585,93 @@ def cmd_desenho_from_ifc(args):
     _out({"ifc_extract": dxf_info, "png": png_info, "eberick_import": imp_res}, True if args.json else False)
 
 
+def cmd_presize(args):
+    from eberick_agent.core.presizer import (
+        export_presized_model_to_crq,
+        load_model_from_dxf,
+        load_model_from_ifc,
+        place_pillars_on_model,
+        presize_model,
+    )
+
+    if args.ifc:
+        model = load_model_from_ifc(
+            args.ifc,
+            storey_filter=args.storey,
+            min_wall_thickness_cm=args.min_wall_thickness,
+            default_live_load_kgf_m2=args.live_load,
+            default_rev_load_kgf_m2=args.rev_load,
+        )
+    elif args.dxf:
+        model = load_model_from_dxf(
+            args.dxf,
+            floor_names=args.floor_name,
+            floor_height_cm=args.floor_height,
+            unit=args.unit,
+            default_live_load_kgf_m2=args.live_load,
+            default_rev_load_kgf_m2=args.rev_load,
+        )
+    elif args.model_json:
+        with open(args.model_json, "r", encoding="utf-8") as f:
+            model = json.load(f)
+    else:
+        raise ValueError("Informe --ifc <arquivo.ifc>, --dxf <planta.dxf> ou --model-json <modelo.json>.")
+
+    if not args.keep_pillars:
+        place_pillars_on_model(
+            model,
+            target_span_cm=args.target_span,
+            min_pillar_dist_cm=args.min_pillar_dist,
+        )
+
+    report = presize_model(
+        model,
+        mode=args.mode,
+        target_span_cm=args.target_span,
+        beam_ratio=args.beam_ratio,
+        round_h_cm=args.round_h,
+        fck_mpa=args.fck,
+    )
+
+    if args.out_crq_dir:
+        report["exported_crq"] = export_presized_model_to_crq(model, args.out_crq_dir)
+
+    if args.out_json:
+        outp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(outp) or ".", exist_ok=True)
+        with open(outp, "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+        report["saved_json"] = outp
+
+    if args.json:
+        _out(report, True)
+    else:
+        p = report["parameters"]
+        print(f"=== Pré-Dimensionamento ({report['mode'].upper()}) | fonte={report['source_type']} | vão-alvo={p['target_span_cm']}cm | L/{p['beam_ratio']} | fck={p['fck_mpa']}MPa ===")
+        for fl in report["floors"]:
+            s = fl["summary"]
+            print(f"\n[{fl['floor']}] Z={fl['elevation_cm']}cm | H={fl['height_cm']}cm | Pilares={s['pillars']} | Vigas={s['beams']} (h_max={s['max_beam_h_cm']}cm) | Lajes={s['slabs']} | N_d_max={s['max_pillar_Nd_tf']}tf")
+            if s["low_effort_pillars"]:
+                print(f"  [Candidatos à racionalização (<15% util.): {', '.join(s['low_effort_pillars'])}]")
+            for b in fl["beams"][:8]:
+                m_str = ""
+                if b.get("efforts"):
+                    m_max = max(e["M_max_d_kgfm"] for e in b["efforts"])
+                    d_max = max(e["deflection_els_cm"] for e in b["efforts"])
+                    m_str = f" | M_d={m_max:.0f}kgf.m | flecha={d_max:.2f}cm"
+                print(f"  Viga {b['name']:5s}: {b['bw_cm']:.0f}x{b['h_cm']:.0f}cm | vãos={b['spans_cm']}{m_str}")
+            if len(fl["beams"]) > 8:
+                print(f"  ... (+{len(fl['beams']) - 8} vigas)")
+            for pil in fl["pillars"][:8]:
+                print(f"  Pilar {pil['name']:4s} ({pil['position_type']:7s}): {pil['b_cm']:.0f}x{pil['h_cm']:.0f}cm rot={pil['rot_deg']:.0f}° | Nd={pil['N_d_kgf']/1000:.1f}tf | util={pil['util_pct']}%")
+            if len(fl["pillars"]) > 8:
+                print(f"  ... (+{len(fl['pillars']) - 8} pilares)")
+        if report.get("exported_crq"):
+            print("\nArquivos .crq gerados:")
+            for c in report["exported_crq"]:
+                print(f"  - {c['floor']}: {c['crq_path']} ({c['pillars']} pilares, {c['vigas']} vigas)")
+
+
 def cmd_run_cad(args):
     drv = _connect(quiet=True)
     fields = _parse_kv_list(args.set) if args.set else None
@@ -1151,6 +1238,29 @@ def build_parser():
     p_dfi.add_argument("--origin", help="Coordenada X,Y para 'Posicionar origem' no Desenho após importar")
     p_dfi.add_argument("--dry-run", action="store_true", help="Extrai o DXF e abre o diálogo no Eberick sem confirmar")
     p_dfi.set_defaults(func=cmd_desenho_from_ifc)
+
+    # presize (Motor modular de pré-dimensionamento offline — IFC, DXF ou JSON!)
+    p_pre = sub.add_parser("presize", help="[Offline] Motor de pré-dimensionamento estrutural (a partir de .ifc, .dxf ou .json; modos 'frame' e 'ratio')")
+    p_pre.add_argument("--ifc", help="Arquivo .ifc de entrada")
+    p_pre.add_argument("--dxf", action="append", help="Arquivo(s) .dxf de planta baixa (repetível por pavimento, de baixo para cima)")
+    p_pre.add_argument("--model-json", help="Arquivo .json com modelo estrutural já traçado (nós, vigas, lajes e cargas)")
+    p_pre.add_argument("--mode", default="frame", choices=["frame", "ratio"], help="'frame' (pórtico/esforços diretos ELU+ELS NBR 6118) ou 'ratio' (relações rápidas L/10, L/12)")
+    p_pre.add_argument("--beam-ratio", type=float, default=10.0, help="Relação L/h para vigas no modo 'ratio' (ex: 10 para 1/10, 12 para 1/12; padrão: 10)")
+    p_pre.add_argument("--target-span", type=float, default=400.0, help="Vão usual desejado entre pilares em cm (ex: 300, 400, 500 ou 600; padrão: 400)")
+    p_pre.add_argument("--min-pillar-dist", type=float, default=180.0, help="Distância mínima entre pilares em cm (padrão: 180)")
+    p_pre.add_argument("--round-h", type=float, default=5.0, help="Passo de arredondamento da altura de vigas em cm (padrão: 5; use 10 p/ tábuas comerciais)")
+    p_pre.add_argument("--fck", type=float, default=25.0, help="fck do concreto em MPa (padrão: 25)")
+    p_pre.add_argument("--storey", help="Filtrar pavimento específico ao ler --ifc")
+    p_pre.add_argument("--floor-name", action="append", help="Nome(s) de pavimento ao usar --dxf (repetível na mesma ordem)")
+    p_pre.add_argument("--floor-height", type=float, default=300.0, help="Pé-direito padrão em cm para entrada --dxf (padrão: 300)")
+    p_pre.add_argument("--unit", default="auto", choices=["auto", "cm", "m"], help="Unidade do DXF (padrão: auto)")
+    p_pre.add_argument("--min-wall-thickness", type=float, default=7.0, help="Espessura mínima de parede em cm no IFC (padrão: 7.0)")
+    p_pre.add_argument("--live-load", type=float, default=150.0, help="Carga acidental padrão das lajes em kgf/m² (padrão: 150)")
+    p_pre.add_argument("--rev-load", type=float, default=100.0, help="Carga de revestimento padrão das lajes em kgf/m² (padrão: 100)")
+    p_pre.add_argument("--keep-pillars", action="store_true", help="Manter pilares já existentes no --model-json sem relançar automaticamente")
+    p_pre.add_argument("--out-json", help="Salvar memória de cálculo e dimensões em JSON")
+    p_pre.add_argument("--out-crq-dir", help="Exportar arquivos .crq pré-dimensionados por pavimento nesta pasta")
+    p_pre.set_defaults(func=cmd_presize)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")
