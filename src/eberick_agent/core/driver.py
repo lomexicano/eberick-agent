@@ -1657,13 +1657,16 @@ class EberickDriver:
             if sub_node is None:
                 raise ValueError(f"Subnível '{sublevel}' não encontrado sob '{floor_name}'.")
             sub_node.ensure_visible()
-            safe_sleep(0.12)
+            sub_node.select()
+            safe_sleep(0.18)
             cr = sub_node.client_rect()
             sx, sy = win32gui.ClientToScreen(self.tree_hwnd, ((cr.left + cr.right) // 2, (cr.top + cr.bottom) // 2))
             before = {h for h, _, _ in self.list_dialogs()}
             # Select sublevel node and open Edificação toolbar 'Ferramentas' (tools -> Exportar croqui...)
             mouse.click(coords=(sx, sy))
-            safe_sleep(0.2)
+            safe_sleep(0.15)
+            sub_node.select()
+            safe_sleep(0.15)
             p1 = win32gui.GetParent(self.tree_hwnd)
             tb = []
             win32gui.EnumChildWindows(
