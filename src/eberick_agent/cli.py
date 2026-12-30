@@ -1971,11 +1971,11 @@ def cmd_schema_show(args):
             _out(res, True if args.json else False)
             return
 
-    raise SystemExit(f"Alvo '{args.target}' não encontrado nos schemas. Use: eberick schema search <termo>")
+    raise SystemExit(f"Alvo '{args.target}' não encontrado nos schemas. Use: eberick-cli schema search <termo>")
 
 
 def build_parser():
-    p = argparse.ArgumentParser(prog="eberick", description="CLI oficial da ponte para AltoQi Eberick 2026")
+    p = argparse.ArgumentParser(prog="eberick-cli", description="CLI oficial da ponte para AltoQi Eberick 2026")
     p.add_argument("--json", action="store_true", help="Saída estruturada em JSON (ideal para IA/scripts)")
     sub = p.add_subparsers(dest="subcmd", required=True)
 
@@ -2871,7 +2871,10 @@ def _preprocess_negative_coords(argv):
 
 def main():
     parser = build_parser()
-    args = parser.parse_args(_preprocess_negative_coords(sys.argv[1:]))
+    argv = _preprocess_negative_coords(sys.argv[1:])
+    if argv and argv[0].lower() == "help":
+        argv = argv[1:] + ["--help"]
+    args = parser.parse_args(argv)
     try:
         args.func(args)
     except KeyboardInterrupt:
