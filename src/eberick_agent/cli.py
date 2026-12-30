@@ -1257,14 +1257,423 @@ def cmd_cad_add_beam_span(args):
 def cmd_cad_divide_beam(args):
     from eberick_agent.core.cad_editor import divide_beam
     drv = _connect(quiet=True)
-    res = divide_beam(drv, floor_name=args.floor, beam_name=args.beam, point_xy=_parse_coord(args.at), sublevel=args.sublevel, apply=args.apply)
+    res = divide_beam(
+        drv,
+        floor_name=args.floor,
+        beam_name=args.beam,
+        point_xy=_parse_coord(args.at) if args.at else None,
+        node_name=args.node,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
     _out(res, True if args.json else False)
 
 
 def cmd_cad_fixity(args):
     from eberick_agent.core.cad_editor import set_structural_fixity
     drv = _connect(quiet=True)
-    res = set_structural_fixity(drv, floor_name=args.floor, elem_type=args.elem_type, names=_split_csv_list(args.name), fixity=args.mode, apply=args.apply)
+    res = set_structural_fixity(
+        drv,
+        floor_name=args.floor,
+        elem_type=args.elem_type,
+        names=_split_csv_list(args.name),
+        fixity=args.mode,
+        node_name=args.node,
+        node_xy=_parse_coord(args.node_coord) if args.node_coord else None,
+        end=args.end,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_beam_links(args):
+    from eberick_agent.core.cad_editor import apply_beam_links
+    drv = _connect(quiet=True)
+    res = apply_beam_links(
+        drv,
+        floor_name=args.floor,
+        mode=args.mode,
+        extremo_viga=args.extremo_viga,
+        extremo_pilar=args.extremo_pilar,
+        interno_pilar=args.interno_pilar,
+        extremo_parede=args.extremo_parede,
+        interno_parede=args.interno_parede,
+        beam_names=_split_csv_list(args.name),
+        floors=_split_csv_list(args.floors),
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_foundation_links(args):
+    from eberick_agent.core.cad_editor import set_foundation_links
+    drv = _connect(quiet=True)
+    dofs = None
+    if args.dof:
+        dofs = {}
+        for entry in args.dof:
+            # Format: dx=Fixo  OR  dz=Elástico:5000
+            if "=" not in entry:
+                raise ValueError(f"--dof inválido: '{entry}'. Use formato eixo=Modo[:K], ex.: dz=Elástico:5000")
+            k, v = entry.split("=", 1)
+            if ":" in v:
+                m, kv = v.split(":", 1)
+                dofs[k.strip()] = (m.strip(), float(kv.strip()))
+            else:
+                dofs[k.strip()] = (v.strip(), None)
+    res = set_foundation_links(
+        drv,
+        floor_name=args.floor,
+        link_type=args.link_type,
+        foundation_names=_split_csv_list(args.name),
+        all_foundations=args.all,
+        dof_settings=dofs,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_slab_fixity(args):
+    from eberick_agent.core.cad_editor import set_slab_fixity
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in (args.coord or [])] or None
+    res = set_slab_fixity(
+        drv,
+        floor_name=args.floor,
+        mode=args.mode,
+        bar_names=_split_csv_list(args.bar),
+        bar_points=pts,
+        slab_name=args.slab,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_copy_data(args):
+    from eberick_agent.core.cad_editor import copy_data
+    drv = _connect(quiet=True)
+    t_coords = [_parse_coord(c) for c in (args.to_coord or [])] or None
+    res = copy_data(
+        drv,
+        floor_name=args.floor,
+        source_name=args.source,
+        source_xy=_parse_coord(args.from_coord) if args.from_coord else None,
+        properties=_split_csv_list(args.props),
+        target_names=_split_csv_list(args.to),
+        target_coords=t_coords,
+        target_floors=_split_csv_list(args.to_floors),
+        scope=args.scope,
+        elem_type=args.type,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_unify_beams(args):
+    from eberick_agent.core.cad_editor import unify_beams
+    drv = _connect(quiet=True)
+    res = unify_beams(drv, floor_name=args.floor, beam_names=_split_csv_list(args.name), sublevel=args.sublevel, apply=args.apply)
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_rotate_pillar(args):
+    from eberick_agent.core.cad_editor import rotate_pillar
+    drv = _connect(quiet=True)
+    res = rotate_pillar(
+        drv,
+        floor_name=args.floor,
+        pillar_name=args.name,
+        angle=args.angle,
+        ref_xy=_parse_coord(args.ref) if args.ref else None,
+        fix_vertex_xy=_parse_coord(args.fix_vertex) if args.fix_vertex else None,
+        fix_point_xy=_parse_coord(args.fix_point) if args.fix_point else None,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_node(args):
+    from eberick_agent.core.cad_editor import manage_nodes
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in (args.coord or [])]
+    res = manage_nodes(
+        drv,
+        floor_name=args.floor,
+        action=args.action,
+        points=pts,
+        bar_name=args.bar,
+        bar_xy=_parse_coord(args.bar_coord) if args.bar_coord else None,
+        new_xy=_parse_coord(args.to) if args.to else None,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_fix_section(args):
+    from eberick_agent.core.cad_editor import fix_section
+    drv = _connect(quiet=True)
+    res = fix_section(
+        drv,
+        floor_name=args.floor,
+        elem_type=args.elem_type,
+        name=args.name,
+        center=(not args.face),
+        face_or_vertex_xy=_parse_coord(args.face) if args.face else None,
+        fix_point_or_dist=args.fix_at,
+        span_index=args.span,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_opening(args):
+    from eberick_agent.core.cad_editor import manage_openings
+    drv = _connect(quiet=True)
+    res = manage_openings(
+        drv,
+        floor_name=args.floor,
+        kind=args.kind,
+        point_xy=_parse_coord(args.at) if args.at else None,
+        p2_xy=_parse_coord(args.to) if args.to else None,
+        radius=args.radius,
+        slab_name=args.slab,
+        beam_name=args.beam,
+        hole_orientation=args.orientation,
+        hole_shape=args.shape,
+        width_b=args.b,
+        height_h=args.h,
+        dist_top=args.dist_top,
+        dist_face=args.dist_face,
+        remove_elements=args.remove_elements,
+        remove_floors=_split_csv_list(args.floors),
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_camber(args):
+    from eberick_agent.core.cad_editor import add_camber
+    drv = _connect(quiet=True)
+    res = add_camber(
+        drv,
+        floor_name=args.floor,
+        value_cm=args.value,
+        beam_name=args.beam,
+        point_xy=_parse_coord(args.at) if args.at else None,
+        label=args.label,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_load(args):
+    from eberick_agent.core.cad_editor import manage_loads
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in (args.coord or [])] or None
+    res = manage_loads(
+        drv,
+        floor_name=args.floor,
+        kind=args.kind,
+        action_type=args.action_type,
+        value=args.value,
+        points=pts,
+        target_names=_split_csv_list(args.name),
+        fx_tf=args.fx,
+        fy_tf=args.fy,
+        fz_tf=args.fz,
+        mx_kgfm=args.mx,
+        my_kgfm=args.my,
+        mz_kgfm=args.mz,
+        replace_existing=args.replace,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_cut(args):
+    from eberick_agent.core.cad_editor import manage_cuts
+    drv = _connect(quiet=True)
+    res = manage_cuts(
+        drv,
+        floor_name=args.floor,
+        kind=args.kind,
+        label=args.label,
+        scale=args.scale,
+        planified=args.planified,
+        projection=args.projection,
+        projection_floors=_split_csv_list(args.floors),
+        p1_xy=_parse_coord(args.p1) if args.p1 else None,
+        p2_xy=_parse_coord(args.p2) if args.p2 else None,
+        limit_xy=_parse_coord(args.limit) if args.limit else None,
+        beam_names=_split_csv_list(args.beam),
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_renumber(args):
+    from eberick_agent.core.cad_editor import renumber_elements
+    drv = _connect(quiet=True)
+    res = renumber_elements(
+        drv,
+        floor_name=args.floor,
+        scope=args.scope,
+        tolerance_cm=args.tolerance,
+        select_all=(not args.keep_selection),
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_move_text(args):
+    from eberick_agent.core.cad_editor import reposition_text
+    drv = _connect(quiet=True)
+    res = reposition_text(
+        drv,
+        floor_name=args.floor,
+        elem_type=args.elem_type,
+        name=args.name,
+        dest_xy=_parse_coord(args.to),
+        vertex_xy=_parse_coord(args.vertex) if args.vertex else None,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_check(args):
+    from eberick_agent.core.cad_editor import check_model_cad
+    drv = _connect(quiet=True)
+    res = check_model_cad(drv, floor_name=args.floor, check=args.check)
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"=== Verificação CAD ({res['native_command']}) — {res['pavimento']} ===")
+        for m in res.get("mensagens") or []:
+            print(f"  - {m}")
+
+
+def cmd_cad_undo_redo(args):
+    from eberick_agent.core.cad_editor import undo_redo
+    drv = _connect(quiet=True)
+    res = undo_redo(drv, floor_name=args.floor, action=args.action, count=args.count, apply=args.apply)
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_measure(args):
+    from eberick_agent.core.cad_draw import measure_distance
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in args.point]
+    res = measure_distance(drv, points=pts, floor_name=args.floor, sublevel=args.sublevel)
+    if args.json:
+        _out(res, True)
+    else:
+        m = res.get("medicao") or {}
+        print(f"=== Medição CAD ({len(pts)} pontos) ===")
+        print(f"  dx={m.get('dx')} cm | dy={m.get('dy')} cm | parcial={m.get('parcial')} cm | ângulo={m.get('angulo')}° | total={m.get('total')} cm")
+
+
+def cmd_cad_draw(args):
+    from eberick_agent.core.cad_draw import draw_geometry
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in args.point]
+    res = draw_geometry(
+        drv,
+        floor_name=args.floor,
+        kind=args.kind,
+        points=pts,
+        radius=args.radius,
+        width=args.width,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_text(args):
+    from eberick_agent.core.cad_draw import draw_text
+    drv = _connect(quiet=True)
+    res = draw_text(
+        drv,
+        floor_name=args.floor,
+        text=args.text,
+        position_xy=_parse_coord(args.at),
+        angle=args.angle,
+        alignment=args.align,
+        layer=args.layer,
+        opaque_bg=args.opaque,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_dim(args):
+    from eberick_agent.core.cad_draw import draw_dimension
+    drv = _connect(quiet=True)
+    extra = [_parse_coord(c) for c in (args.extra or [])] or None
+    res = draw_dimension(
+        drv,
+        floor_name=args.floor,
+        p1=_parse_coord(args.p1),
+        p2=_parse_coord(args.p2),
+        position_xy=_parse_coord(args.pos),
+        orientation=args.orientation,
+        mode=args.mode,
+        extra_points=extra,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_line_tool(args):
+    from eberick_agent.core.cad_draw import line_tool
+    drv = _connect(quiet=True)
+    targets = [_parse_coord(c) for c in (args.target or [])] or None
+    res = line_tool(
+        drv,
+        floor_name=args.floor,
+        tool=args.tool,
+        ref_xy=_parse_coord(args.ref),
+        target_points=targets,
+        side_xy=_parse_coord(args.side) if args.side else None,
+        distance=args.dist,
+        p1_xy=_parse_coord(args.p1) if args.p1 else None,
+        p2_xy=_parse_coord(args.p2) if args.p2 else None,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_transform(args):
+    from eberick_agent.core.cad_draw import transform_elements
+    drv = _connect(quiet=True)
+    pts = [_parse_coord(c) for c in (args.coord or [])] or None
+    res = transform_elements(
+        drv,
+        floor_name=args.floor,
+        action=args.action,
+        select_points=pts,
+        names=_split_csv_list(args.name),
+        base_xy=_parse_coord(args.base),
+        dest_xy=_parse_coord(args.to) if args.to else None,
+        angle=args.angle,
+        delete_original=args.delete_original,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
     _out(res, True if args.json else False)
 
 
@@ -2112,21 +2521,272 @@ def build_parser():
     p_cas.add_argument("--apply", action="store_true", help="Executar no Eberick")
     p_cas.set_defaults(func=cmd_cad_add_beam_span)
 
-    p_cdv = sp_cad.add_parser("divide-beam", help="Divide uma viga existente no ponto X,Y (`div`, dry-run sem --apply)")
+    p_cdv = sp_cad.add_parser("divide-beam", help="Divide uma viga existente em um nó (`div`, dry-run sem --apply)")
     p_cdv.add_argument("--floor", required=True, help="Pavimento do croqui")
     p_cdv.add_argument("--sublevel", help="Subnível intermediário")
     p_cdv.add_argument("--beam", required=True, help="Nome da viga")
-    p_cdv.add_argument("--at", required=True, help="Coordenada X,Y do ponto de divisão em cm")
+    p_cdv.add_argument("--node", help="Nome do pilar/nó na viga onde dividir (ex.: P5)")
+    p_cdv.add_argument("--at", help="Coordenada X,Y do nó na viga em cm")
     p_cdv.add_argument("--apply", action="store_true", help="Executar divisão no Eberick")
     p_cdv.set_defaults(func=cmd_cad_divide_beam)
 
-    p_cfx = sp_cad.add_parser("fixity", help="Aplica vínculo (rotular ou engastar) a viga(s) ou pilar(es) (`rotviga`/`engviga`/`rotpilar`/`engpilar`)")
+    p_cfx = sp_cad.add_parser("fixity", help="Aplica vínculo (rotular, semirrigido ou engastar) a viga(s) ou pilar(es)")
     p_cfx.add_argument("elem_type", choices=["viga", "pilar"], help="Tipo: viga ou pilar")
     p_cfx.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cfx.add_argument("--sublevel", help="Subnível intermediário")
     p_cfx.add_argument("--name", action="append", required=True, help="Nome(s) do(s) elemento(s)")
-    p_cfx.add_argument("--mode", required=True, choices=["rotular", "engastar"], help="Vínculo a aplicar")
+    p_cfx.add_argument("--mode", required=True, choices=["rotular", "semirrigido", "engastar"], help="Vínculo a aplicar (semirrigido apenas para vigas)")
+    p_cfx.add_argument("--node", help="Para viga: nome do apoio/pilar do nó (ex.: P5)")
+    p_cfx.add_argument("--node-coord", help="Para viga: coordenada X,Y do nó/apoio")
+    p_cfx.add_argument("--end", choices=["inicio", "fim"], help="Para viga sem --node: escolher extremidade inicio ou fim")
     p_cfx.add_argument("--apply", action="store_true", help="Executar no Eberick")
     p_cfx.set_defaults(func=cmd_cad_fixity)
+
+    p_cbl = sp_cad.add_parser("beam-links", help="Aplica vínculos em lote em vigas (`vinculos`, `engtodasvigas`, `rottodasvigas`)")
+    p_cbl.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cbl.add_argument("--mode", default="dialog", choices=["dialog", "engastar_todas", "rotular_todas"], help="Modo de aplicação (padrão: dialog)")
+    p_cbl.add_argument("--extremo-viga", default="Não alterar", help="Nó extremo em viga: Rotular|Engastar|Semirrígido|Não alterar")
+    p_cbl.add_argument("--extremo-pilar", default="Não alterar", help="Nó extremo em pilar: Rotular|Engastar|Semirrígido|Não alterar")
+    p_cbl.add_argument("--interno-pilar", default="Não alterar", help="Nó interno em pilar: Engastar|Semirrígido|Não alterar")
+    p_cbl.add_argument("--extremo-parede", default="Não alterar", help="Nó extremo em parede: Rotular|Engastar|Semirrígido|Não alterar")
+    p_cbl.add_argument("--interno-parede", default="Não alterar", help="Nó interno em parede: Engastar|Semirrígido|Não alterar")
+    p_cbl.add_argument("--name", action="append", help="Vigas específicas (seleção)")
+    p_cbl.add_argument("--floors", action="append", help="Pavimentos inteiros (CSV ou repetível)")
+    p_cbl.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cbl.set_defaults(func=cmd_cad_beam_links)
+
+    p_cfl = sp_cad.add_parser("foundation-links", help="Altera vínculos das fundações (`atribvinc`, `engfund`, `libfund`)")
+    p_cfl.add_argument("--floor", required=True, help="Pavimento das fundações (ex.: Baldrame)")
+    p_cfl.add_argument("--type", dest="link_type", default="Rotulado", help="Rotulado|Engastado|Deslizante|Elástico padrão|Personalizado")
+    p_cfl.add_argument("--name", action="append", help="Nome(s) da(s) fundação(ões) (CSV ou repetível)")
+    p_cfl.add_argument("--all", action="store_true", help="Aplicar a todas as fundações do pavimento (`engfund`/`libfund`)")
+    p_cfl.add_argument("--dof", action="append", help="Para Personalizado: eixo=Modo[:K] (ex.: --dof dz=Elástico:5000 --dof rx=Livre)")
+    p_cfl.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cfl.set_defaults(func=cmd_cad_foundation_links)
+
+    p_csf = sp_cad.add_parser("slab-fixity", help="Vínculos de lajes (`englaje`, `liblaje`, `engasteredist`, `englajeviga`, `todasleng`, `todasllib`)")
+    p_csf.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_csf.add_argument("--sublevel", help="Subnível intermediário")
+    p_csf.add_argument("--mode", required=True, choices=["engastar", "rotular", "redistribuicao", "engastar_viga", "engastar_lance", "engastar_todas", "rotular_todas"])
+    p_csf.add_argument("--bar", action="append", help="Nome(s) da(s) viga(s)/barra(s) de bordo")
+    p_csf.add_argument("--coord", action="append", help="Coordenada(s) X,Y da(s) barra(s)")
+    p_csf.add_argument("--slab", help="Nome da laje (obrigatório em --mode engastar_viga)")
+    p_csf.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_csf.set_defaults(func=cmd_cad_slab_fixity)
+
+    p_ccp = sp_cad.add_parser("copy-data", help="Copiar dados (`cpdados`) de um elemento referência para outros elementos ou pavimentos inteiros")
+    p_ccp.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_ccp.add_argument("--sublevel", help="Subnível intermediário")
+    p_ccp.add_argument("--from", dest="source", help="Nome do elemento referência (ex.: L1, V2, P1)")
+    p_ccp.add_argument("--from-coord", help="Coordenada X,Y do elemento referência")
+    p_ccp.add_argument("--props", action="append", help="Propriedades a copiar por rótulo parcial (ex.: geometria,grupo de carga,carga extra ou todos)")
+    p_ccp.add_argument("--to", action="append", help="Nome(s) do(s) elemento(s) destino (CSV ou repetível, ex.: L2,L3,L4)")
+    p_ccp.add_argument("--to-coord", action="append", help="Coordenada(s) X,Y de destino")
+    p_ccp.add_argument("--to-floors", action="append", help="Aplicar a TODOS do mesmo tipo nestes pavimentos ('Aplicar para')")
+    p_ccp.add_argument("--scope", choices=["selecao", "inteira"], help="Para vigas/pilares: selecao ou inteira (Viga inteira / Prumada inteira)")
+    p_ccp.add_argument("--type", help="Tipo opcional para desambiguação (laje|viga|pilar|pilar_fundacao|barra)")
+    p_ccp.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_ccp.set_defaults(func=cmd_cad_copy_data)
+
+    p_cun = sp_cad.add_parser("unify-beams", help="Unifica 2 ou mais vigas em uma única (`unif`)")
+    p_cun.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cun.add_argument("--sublevel", help="Subnível intermediário")
+    p_cun.add_argument("--name", action="append", required=True, help="Nomes das vigas em ordem (ex.: V1,V2)")
+    p_cun.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cun.set_defaults(func=cmd_cad_unify_beams)
+
+    p_crp = sp_cad.add_parser("rotate-pillar", help="Rotaciona um pilar sem deslocar as vigas (`girar`)")
+    p_crp.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_crp.add_argument("--sublevel", help="Subnível intermediário")
+    p_crp.add_argument("--name", required=True, help="Nome do pilar (ex.: P2)")
+    p_crp.add_argument("--angle", type=float, required=True, help="Ângulo de rotação em graus (ex.: 90)")
+    p_crp.add_argument("--ref", help="Ponto de referência X,Y opcional (omita para ponto fixo atual)")
+    p_crp.add_argument("--fix-vertex", help="Vértice X,Y para fixar seção após girar (omita para centro)")
+    p_crp.add_argument("--fix-point", help="Ponto fixo X,Y após girar")
+    p_crp.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_crp.set_defaults(func=cmd_cad_rotate_pillar)
+
+    p_cno = sp_cad.add_parser("node", help="Operações de nós: criar (`no`), remover (`elimno`), unir (`unirno`), reposicionar (`reposicionar`)")
+    p_cno.add_argument("action", choices=["criar", "remover", "unir", "reposicionar"])
+    p_cno.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cno.add_argument("--sublevel", help="Subnível intermediário")
+    p_cno.add_argument("--coord", action="append", required=True, help="Coordenada(s) X,Y do(s) nó(s) (repetível)")
+    p_cno.add_argument("--bar", help="Para reposicionar: nome da viga/barra")
+    p_cno.add_argument("--bar-coord", help="Para reposicionar: ponto X,Y sobre a barra")
+    p_cno.add_argument("--to", help="Para reposicionar: nova coordenada X,Y")
+    p_cno.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cno.set_defaults(func=cmd_cad_node)
+
+    p_cfs = sp_cad.add_parser("fix-section", help="Fixa seção de pilar (`fixarsec`), viga (`fixviga`) ou trecho de viga (`fixtrecho`)")
+    p_cfs.add_argument("elem_type", choices=["pilar", "viga", "viga_trecho"])
+    p_cfs.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cfs.add_argument("--sublevel", help="Subnível intermediário")
+    p_cfs.add_argument("--name", required=True, help="Nome do pilar ou viga")
+    p_cfs.add_argument("--face", help="Coordenada X,Y da face/vértice a fixar (omita para centrar)")
+    p_cfs.add_argument("--fix-at", help="Ponto fixo X,Y ou distância do eixo (cm)")
+    p_cfs.add_argument("--span", type=int, default=0, help="Índice do trecho da viga (0-based, padrão: 0)")
+    p_cfs.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cfs.set_defaults(func=cmd_cad_fix_section)
+
+    p_cop = sp_cad.add_parser("opening", help="Vazio (`vazio`), furos em laje (`furo_ret`/`furo_circ`), furo em viga (`furo_viga`) e remover furos (`remover`)")
+    p_cop.add_argument("kind", choices=["vazio", "furo_ret", "furo_circ", "furo_viga", "remover"])
+    p_cop.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cop.add_argument("--sublevel", help="Subnível intermediário")
+    p_cop.add_argument("--at", help="Ponto inicial / centro X,Y")
+    p_cop.add_argument("--to", help="Ponto final (furo_ret) ou tangente (furo_circ) X,Y")
+    p_cop.add_argument("--radius", type=float, help="Raio em cm (furo_circ)")
+    p_cop.add_argument("--slab", help="Nome da laje (para vazio)")
+    p_cop.add_argument("--beam", help="Nome da viga (para furo_viga)")
+    p_cop.add_argument("--orientation", default="Horizontal", help="furo_viga: Horizontal|Vertical")
+    p_cop.add_argument("--shape", default="Circular", help="furo_viga: Circular|Retangular")
+    p_cop.add_argument("--b", type=float, default=10.0, help="furo_viga: Base/Diâmetro B (cm)")
+    p_cop.add_argument("--h", type=float, default=10.0, help="furo_viga: Altura H (cm, se Retangular)")
+    p_cop.add_argument("--dist-top", type=float, default=10.0, help="furo_viga: Distância ao topo d (cm)")
+    p_cop.add_argument("--dist-face", type=float, default=10.0, help="furo_viga: Distância à face f (cm)")
+    p_cop.add_argument("--remove-elements", default="Vigas e lajes", help="remover: Vigas|Lajes|Vigas e lajes")
+    p_cop.add_argument("--floors", action="append", help="remover: pavimentos alvo")
+    p_cop.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cop.set_defaults(func=cmd_cad_opening)
+
+    p_ccf2 = sp_cad.add_parser("camber", help="Insere contraflecha em viga (`cf`)")
+    p_ccf2.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_ccf2.add_argument("--sublevel", help="Subnível intermediário")
+    p_ccf2.add_argument("--beam", help="Nome da viga (usa ponto médio do 1º trecho)")
+    p_ccf2.add_argument("--at", help="Coordenada X,Y sobre o eixo da viga")
+    p_ccf2.add_argument("--value", type=float, required=True, help="Valor da contraflecha em cm (ex.: 1.5)")
+    p_ccf2.add_argument("--label", default="C.F.", help="Indicação (padrão: C.F.)")
+    p_ccf2.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_ccf2.set_defaults(func=cmd_cad_camber)
+
+    p_cld = sp_cad.add_parser("load", help="Lança/remove cargas: `linear`, `concentrada`, `area`, `remover`")
+    p_cld.add_argument("kind", choices=["linear", "concentrada", "area", "remover"])
+    p_cld.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cld.add_argument("--sublevel", help="Subnível intermediário")
+    p_cld.add_argument("--action-type", default="Adicional", help="Ação: Adicional|Solo|Acidental|Água|Subpressão")
+    p_cld.add_argument("--value", type=float, default=0.0, help="Valor da carga (kgf/m para linear, kgf/m² para area)")
+    p_cld.add_argument("--coord", action="append", help="Coordenada(s) X,Y (repetível)")
+    p_cld.add_argument("--name", action="append", help="Elemento(s) alvo por nome")
+    p_cld.add_argument("--fx", type=float, default=0.0, help="Concentrada Fx (tf)")
+    p_cld.add_argument("--fy", type=float, default=0.0, help="Concentrada Fy (tf)")
+    p_cld.add_argument("--fz", type=float, default=0.0, help="Concentrada Fz (tf)")
+    p_cld.add_argument("--mx", type=float, default=0.0, help="Concentrada Mx (kgf.m)")
+    p_cld.add_argument("--my", type=float, default=0.0, help="Concentrada My (kgf.m)")
+    p_cld.add_argument("--mz", type=float, default=0.0, help="Concentrada Mz (kgf.m)")
+    p_cld.add_argument("--replace", action="store_true", help="Concentrada: substituir carga existente em vez de somar")
+    p_cld.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cld.set_defaults(func=cmd_cad_load)
+
+    p_cct = sp_cad.add_parser("cut", help="Cortes no projeto (`projeto`), cortes na forma (`forma`/`remover_forma`) e renumerar cortes (`renumerar`)")
+    p_cct.add_argument("kind", choices=["projeto", "forma", "remover_forma", "renumerar"])
+    p_cct.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cct.add_argument("--sublevel", help="Subnível intermediário")
+    p_cct.add_argument("--label", default="A", help="projeto: Indicação do corte (padrão: A)")
+    p_cct.add_argument("--scale", default="1:50", help="projeto: Escala (padrão: 1:50)")
+    p_cct.add_argument("--planified", action="store_true", help="projeto: Gerar corte planificado")
+    p_cct.add_argument("--projection", default="corrente", choices=["corrente", "todos", "selecionados"], help="projeto: Projeção do corte")
+    p_cct.add_argument("--floors", action="append", help="projeto: Pavimentos se --projection selecionados")
+    p_cct.add_argument("--p1", help="projeto: Ponto inicial da linha de corte X,Y")
+    p_cct.add_argument("--p2", help="projeto: Ponto final da linha de corte X,Y")
+    p_cct.add_argument("--limit", help="projeto: Ponto limite / lado de visualização X,Y")
+    p_cct.add_argument("--beam", action="append", help="forma/remover_forma: Nome(s) da(s) viga(s)")
+    p_cct.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cct.set_defaults(func=cmd_cad_cut)
+
+    p_crn = sp_cad.add_parser("renumber", help="Renumera elementos estruturais (`rentodos`)")
+    p_crn.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_crn.add_argument("--scope", default="pavimento", choices=["pavimento", "projeto"], help="Pavimento corrente ou Projeto inteiro")
+    p_crn.add_argument("--tolerance", type=float, default=50.0, help="Tolerância de alinhamento em cm (padrão: 50)")
+    p_crn.add_argument("--keep-selection", action="store_true", help="Manter seleção atual da grade em vez de clicar em 'Todos'")
+    p_crn.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_crn.set_defaults(func=cmd_cad_renumber)
+
+    p_cmt = sp_cad.add_parser("move-text", help="Reposiciona texto de pilar (`postextopilar`) ou laje (`posnome`)")
+    p_cmt.add_argument("elem_type", choices=["pilar", "laje"])
+    p_cmt.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cmt.add_argument("--sublevel", help="Subnível intermediário")
+    p_cmt.add_argument("--name", required=True, help="Nome do pilar ou laje")
+    p_cmt.add_argument("--to", required=True, help="Nova posição X,Y do texto em cm")
+    p_cmt.add_argument("--vertex", help="Para pilar: coordenada X,Y do vértice de referência (omita para centro)")
+    p_cmt.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cmt.set_defaults(func=cmd_cad_move_text)
+
+    p_cck = sp_cad.add_parser("check", help="Executa verificação CAD somente-leitura (`veriflan`, `verifprox`, `verifprum`)")
+    p_cck.add_argument("check", choices=["lancamento", "proximidades", "prumadas"])
+    p_cck.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cck.set_defaults(func=cmd_cad_check)
+
+    p_cur = sp_cad.add_parser("undo", help="Desfaz (`desfazer`) ou refaz (`refazer`) ações no croqui")
+    p_cur.add_argument("--floor", help="Pavimento opcional")
+    p_cur.add_argument("--action", default="desfazer", choices=["desfazer", "refazer"])
+    p_cur.add_argument("--count", type=int, default=1, help="Quantidade de passos (padrão: 1)")
+    p_cur.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cur.set_defaults(func=cmd_cad_undo_redo)
+
+    p_cms = sp_cad.add_parser("measure", help="Mede distância, dx, dy, ângulo e perímetro no croqui (`medir`, somente-leitura!)")
+    p_cms.add_argument("--floor", help="Pavimento do croqui")
+    p_cms.add_argument("--sublevel", help="Subnível intermediário")
+    p_cms.add_argument("--point", action="append", required=True, help="Ponto X,Y (informe 2 ou mais vezes)")
+    p_cms.set_defaults(func=cmd_cad_measure)
+
+    p_cdr = sp_cad.add_parser("draw", help="Desenha 2D ou barras (`linha`, `poligonal`, `retangulo`, `circulo`, `arco`, `barra`, `brigida`)")
+    p_cdr.add_argument("kind", choices=["linha", "poligonal", "retangulo", "circulo", "arco", "barra", "brigida"])
+    p_cdr.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cdr.add_argument("--sublevel", help="Subnível intermediário")
+    p_cdr.add_argument("--point", action="append", required=True, help="Ponto X,Y (repetível)")
+    p_cdr.add_argument("--radius", type=float, help="Raio em cm (para circulo com 1 ponto)")
+    p_cdr.add_argument("--width", type=float, default=0.0, help="Largura em cm (para barra; 0 = bordo livre)")
+    p_cdr.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cdr.set_defaults(func=cmd_cad_draw)
+
+    p_ctx = sp_cad.add_parser("text", help="Insere texto no croqui (`texto`)")
+    p_ctx.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_ctx.add_argument("--sublevel", help="Subnível intermediário")
+    p_ctx.add_argument("--text", required=True, help="Conteúdo do texto")
+    p_ctx.add_argument("--at", required=True, help="Posição X,Y em cm")
+    p_ctx.add_argument("--angle", type=float, default=0.0, help="Ângulo em graus (padrão: 0)")
+    p_ctx.add_argument("--align", default="início", choices=["início", "inicio", "centro", "fim"])
+    p_ctx.add_argument("--layer", help="Nível/layer opcional (ex.: CR-Indicações)")
+    p_ctx.add_argument("--opaque", action="store_true", help="Marcar 'Fundo opaco'")
+    p_ctx.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_ctx.set_defaults(func=cmd_cad_text)
+
+    p_cdm = sp_cad.add_parser("dim", help="Insere cotas (`cotahoriz`/`cotavert`/`cotaalin`, linha de cota ou cota para forma)")
+    p_cdm.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cdm.add_argument("--sublevel", help="Subnível intermediário")
+    p_cdm.add_argument("--p1", required=True, help="Ponto inicial X,Y")
+    p_cdm.add_argument("--p2", required=True, help="Ponto final X,Y")
+    p_cdm.add_argument("--pos", required=True, help="Posição da linha de cota X,Y")
+    p_cdm.add_argument("--orientation", default="horizontal", choices=["horizontal", "vertical", "alinhada"])
+    p_cdm.add_argument("--mode", default="cota", choices=["cota", "linha", "forma"])
+    p_cdm.add_argument("--extra", action="append", help="Pontos extras em cadeia X,Y")
+    p_cdm.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_cdm.set_defaults(func=cmd_cad_dim)
+
+    p_clt = sp_cad.add_parser("line-tool", help="Ferramentas CAD de linha: `estender`, `ajustar`, `offset`, `cortar`, `unir`")
+    p_clt.add_argument("tool", choices=["estender", "ajustar", "offset", "cortar", "unir"])
+    p_clt.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_clt.add_argument("--sublevel", help="Subnível intermediário")
+    p_clt.add_argument("--ref", required=True, help="Elemento referência / principal X,Y")
+    p_clt.add_argument("--target", action="append", help="Elemento(s) alvo X,Y (estender, ajustar, unir)")
+    p_clt.add_argument("--side", help="offset: ponto X,Y indicando o lado da cópia")
+    p_clt.add_argument("--dist", type=float, help="offset: distância em cm")
+    p_clt.add_argument("--p1", help="cortar: primeiro ponto de corte X,Y")
+    p_clt.add_argument("--p2", help="cortar: segundo ponto X,Y (omita para dividir em p1)")
+    p_clt.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_clt.set_defaults(func=cmd_cad_line_tool)
+
+    p_ctr = sp_cad.add_parser("transform", help="Transformações CAD: `mover`, `copiar`, `rotacionar`, `espelhar`, `alinhoriz`, `alinvert`")
+    p_ctr.add_argument("action", choices=["mover", "copiar", "rotacionar", "espelhar", "alinhoriz", "alinvert"])
+    p_ctr.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_ctr.add_argument("--sublevel", help="Subnível intermediário")
+    p_ctr.add_argument("--coord", action="append", help="Coordenada(s) X,Y do(s) elemento(s) a selecionar")
+    p_ctr.add_argument("--name", action="append", help="Nome(s) do(s) elemento(s) a selecionar")
+    p_ctr.add_argument("--base", required=True, help="Ponto base / pivô / eixo 1 X,Y")
+    p_ctr.add_argument("--to", help="Ponto destino / eixo 2 X,Y (mover, copiar, espelhar)")
+    p_ctr.add_argument("--angle", type=float, help="rotacionar: ângulo em graus")
+    p_ctr.add_argument("--delete-original", action="store_true", help="espelhar: apagar elementos originais")
+    p_ctr.add_argument("--apply", action="store_true", help="Executar no Eberick")
+    p_ctr.set_defaults(func=cmd_cad_transform)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")
@@ -2192,9 +2852,26 @@ def build_parser():
     return p
 
 
+def _preprocess_negative_coords(argv):
+    """Permite passar coordenadas/números negativos sem '=' após flags (ex.: --coord -132.5,-42.5)."""
+    import re as _re
+    out = []
+    i = 0
+    neg_val = _re.compile(r"^-\d+(\.\d+)?(,-?\d+(\.\d+)?)*$")
+    while i < len(argv):
+        tok = argv[i]
+        if tok.startswith("--") and "=" not in tok and (i + 1) < len(argv) and neg_val.match(argv[i + 1]):
+            out.append(f"{tok}={argv[i + 1]}")
+            i += 2
+        else:
+            out.append(tok)
+            i += 1
+    return out
+
+
 def main():
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(_preprocess_negative_coords(sys.argv[1:]))
     try:
         args.func(args)
     except KeyboardInterrupt:

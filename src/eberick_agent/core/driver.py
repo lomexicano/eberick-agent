@@ -39,9 +39,12 @@ CBN_SELCHANGE = 1
 CBS_OWNERDRAWFIXED = 0x0010
 CBS_OWNERDRAWVARIABLE = 0x0020
 CBS_HASSTRINGS = 0x0200
+LB_SETSEL = 0x0185
+LB_SETCURSEL = 0x0186
 LB_GETCOUNT = 0x018B
 LB_GETTEXT = 0x0189
 LB_GETTEXTLEN = 0x018A
+LBN_SELCHANGE = 1
 LBS_OWNERDRAWFIXED = 0x0010
 LBS_OWNERDRAWVARIABLE = 0x0020
 LBS_HASSTRINGS = 0x0040
@@ -499,7 +502,7 @@ class EberickDriver:
             send_keys("{END}+{HOME}{BACKSPACE}", pause=0.015)
             safe_sleep(0.05)
 
-    def send_command(self, cmd_text, wait_after=0.45):
+    def send_command(self, cmd_text, wait_after=0.45, allow_modeless_titles=("copiar dados", "medir")):
         """Type a native command or coordinate into the bottom QLineEdit and press Enter."""
         check_abort()
         self.ensure_project_open()
@@ -521,11 +524,90 @@ class EberickDriver:
         mouse.click(coords=(r.mid_point().x, r.mid_point().y))
         safe_sleep(0.08)
         self._clear_cmd_edit()
-        # Re-verify no stray dialog (e.g. Open File) intercepted focus before typing
-        if self.list_dialogs():
-            raise RuntimeError("Diálogo inesperado abriu antes de digitar comando; abortando digitação por segurança.")
+        # Re-verify no unexpected modal dialog intercepted focus before typing
+        # (Modeless tool windows like 'Copiar dados (...)' or 'Medir' are intentionally open during CAD input!)
+        allowed = tuple((t or "").lower() for t in (allow_modeless_titles or ()))
+        blocking = [
+            (h, t, c)
+            for h, t, c in self.list_dialogs()
+            if not any(a in (t or "").lower() for a in allowed)
+        ]
+        if blocking:
+            raise RuntimeError(f"Diálogo inesperado abriu antes de digitar comando ({blocking[0][1]!r}); abortando digitação por segurança.")
         send_keys(cmd_text + "{ENTER}", with_spaces=True, pause=0.015)
         safe_sleep(wait_after)
+
+    def resolve_selection_disambiguation(self, expected_label=None, max_cycles=12):
+        """
+        Resolve o diálogo modal 'Seleção (1 de N)' que o Eberick exibe quando uma coordenada
+        coincide com múltiplos elementos sobrepostos (ex.: Fundação + Viga + Viga).
+        Se `expected_label` for informado (ex.: 'Fundação', 'Pilar', 'Viga', 'Nó', 'Barra'),
+        avança com '>>' (id=102) até `id=103` coincidir e clica em OK (id=1).
+        """
+        dlgs = self.list_dialogs()
+        sel_dlg = None
+        for dh, dt, dc in dlgs:
+            if "sele" in (dt or "").lower() and " de " in (dt or "").lower():
+                sel_dlg = (dh, dt)
+                break
+        if not sel_dlg:
+            return None
+        dh, dt = sel_dlg
+        want = (expected_label or "").strip().lower()
+        chosen = ""
+        for _ in range(max_cycles):
+            try:
+                lbl_h = win32gui.GetDlgItem(dh, 103)
+                chosen = (get_win_text(lbl_h) or "").strip()
+            except Exception:
+                chosen = ""
+            if not want or want in chosen.lower():
+                self.click_button(dh, 1)
+                safe_sleep(0.25)
+                return {"dialog": dt, "selected": chosen}
+            try:
+                self.click_button(dh, 102)  # >>
+                safe_sleep(0.15)
+            except Exception:
+                break
+        # Fallback: confirm current item
+        try:
+            self.click_button(dh, 1)
+            safe_sleep(0.25)
+        except Exception:
+            pass
+        return {"dialog": dt, "selected": chosen}
+
+    def select_listbox_items(self, dlg_hwnd, ctrl_id, target_items, clear_first=True):
+        """Seleciona um ou mais itens por texto em um ListBox MFC (simples ou multi-seleção)."""
+        check_abort()
+        h = win32gui.GetDlgItem(dlg_hwnd, ctrl_id)
+        cnt = win32gui.SendMessage(h, LB_GETCOUNT, 0, 0)
+        all_items = []
+        for i in range(cnt):
+            n = win32gui.SendMessage(h, LB_GETTEXTLEN, i, 0)
+            buf = ctypes.create_unicode_buffer(max(0, n) + 2)
+            user32.SendMessageW(h, LB_GETTEXT, i, buf)
+            all_items.append(buf.value)
+
+        style = win32gui.GetWindowLong(h, win32con.GWL_STYLE)
+        is_multi = bool(style & (win32con.LBS_MULTIPLESEL | win32con.LBS_EXTENDEDSEL))
+        if clear_first and is_multi:
+            win32gui.SendMessage(h, LB_SETSEL, 0, -1)
+
+        wants = [str(x).strip().lower() for x in (target_items or []) if str(x).strip()]
+        selected = []
+        for idx, txt in enumerate(all_items):
+            tl = txt.strip().lower()
+            if any(w == tl or w in tl for w in wants):
+                if is_multi:
+                    win32gui.SendMessage(h, LB_SETSEL, 1, idx)
+                else:
+                    win32gui.SendMessage(h, LB_SETCURSEL, idx, 0)
+                selected.append(txt)
+        win32gui.SendMessage(dlg_hwnd, WM_COMMAND, (LBN_SELCHANGE << 16) | (ctrl_id & 0xFFFF), h)
+        safe_sleep(0.1)
+        return {"available": all_items, "selected": selected}
 
     def send_coord(self, x, y, wait_after=0.3):
         self.send_command(f"{x},{y}", wait_after=wait_after)
@@ -572,21 +654,46 @@ class EberickDriver:
             return
         if not win32gui.IsWindow(dlg_hwnd) or not win32gui.IsWindowVisible(dlg_hwnd):
             return
+        title_l = (get_win_text(dlg_hwnd) or "").lower()
         cls = win32gui.GetClassName(dlg_hwnd)
+        if "copiar dados" in title_l:
+            # Modeless Copiar dados panel closes cleanly when canceling the CAD command with ESC
+            self.focus()
+            send_keys("{ESC}", pause=0.05)
+            safe_sleep(0.22)
+            if not win32gui.IsWindowVisible(dlg_hwnd):
+                return
         if cls == "#32770":
-            # Prefer Cancelar (id=2), else Fechar/OK/Não (id=1), else WM_CLOSE
-            for cid in (2, 1):
+            # Prefer Cancelar (id=2), else Não (id=7), else Fechar/OK (id=1), else match button text
+            for cid in (2, 7, 1):
                 try:
                     btn = win32gui.GetDlgItem(dlg_hwnd, cid)
                     if btn and win32gui.IsWindowVisible(btn) and win32gui.IsWindowEnabled(btn):
-                        txt = get_win_text(btn).lower()
-                        if cid == 2 or any(k in txt for k in ("fechar", "cancelar", "ok", "não", "nao")):
+                        txt = get_win_text(btn).lower().replace("&", "")
+                        if cid in (2, 7) or any(k in txt for k in ("fechar", "cancelar", "ok", "não", "nao")):
                             win32gui.PostMessage(btn, BM_CLICK, 0, 0)
                             safe_sleep(0.22)
                             if not win32gui.IsWindowVisible(dlg_hwnd):
                                 return
                 except Exception:
                     pass
+            # Fallback: enumerate child buttons by label
+            btns = []
+            def _enum_b(ch, _):
+                if win32gui.GetClassName(ch) == "Button" and win32gui.IsWindowVisible(ch) and win32gui.IsWindowEnabled(ch):
+                    btns.append((get_win_text(ch).lower().replace("&", ""), ch))
+                return True
+            try:
+                win32gui.EnumChildWindows(dlg_hwnd, _enum_b, None)
+            except Exception:
+                pass
+            for pref in ("cancelar", "não", "nao", "fechar", "ok"):
+                for txt, bhw in btns:
+                    if pref == txt or pref in txt:
+                        win32gui.PostMessage(bhw, BM_CLICK, 0, 0)
+                        safe_sleep(0.22)
+                        if not win32gui.IsWindowVisible(dlg_hwnd):
+                            return
         else:
             # Qt6 dialog: try Cancelar / Fechar button via UIA, else ESC / WM_CLOSE
             try:

@@ -1090,6 +1090,415 @@ def eberick_cad_add_beam_span(
 
 
 @mcp.tool()
+def eberick_cad_fixity(
+    floor: str,
+    elem_type: str,
+    names: List[str],
+    mode: str = "rotular",
+    node_name: Optional[str] = None,
+    node_xy: Optional[List[float]] = None,
+    end: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Aplica vínculo a vigas (`rotular`/`semirrigido`/`engastar`) ou pilares (`rotular`/`engastar`) no croqui.
+    Para vigas com `rotular`/`semirrigido`, informe `node_name` (ex.: 'P5'), `node_xy` ou `end='inicio'|'fim'`.
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_editor import set_structural_fixity
+    return set_structural_fixity(
+        _drv(),
+        floor_name=floor,
+        elem_type=elem_type,
+        names=names,
+        fixity=mode,
+        node_name=node_name,
+        node_xy=(float(node_xy[0]), float(node_xy[1])) if node_xy else None,
+        end=end,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_links(
+    floor: str,
+    target: str,
+    mode: str = "dialog",
+    names: Optional[List[str]] = None,
+    floors: Optional[List[str]] = None,
+    slab_name: Optional[str] = None,
+    link_type: str = "Rotulado",
+    all_elements: bool = False,
+    extremo_viga: str = "Não alterar",
+    extremo_pilar: str = "Não alterar",
+    interno_pilar: str = "Não alterar",
+    dof_settings: Optional[Dict[str, List[Any]]] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Vínculos em lote para vigas (`target='vigas'`: `vinculos`/`engtodasvigas`/`rottodasvigas`),
+    fundações (`target='fundacoes'`: `atribvinc`/`engfund`/`libfund`) ou
+    lajes (`target='lajes'`: `englaje`/`liblaje`/`engasteredist`/`englajeviga`/`todasleng`/`todasllib`).
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_editor import apply_beam_links, set_foundation_links, set_slab_fixity
+    t = target.strip().lower().replace("ç", "c").replace("õ", "o")
+    if t.startswith("viga"):
+        return apply_beam_links(
+            _drv(), floor, mode=mode, extremo_viga=extremo_viga, extremo_pilar=extremo_pilar,
+            interno_pilar=interno_pilar, beam_names=names, floors=floors, apply=apply,
+        )
+    if t.startswith("fund"):
+        dofs = {k: (str(v[0]), float(v[1]) if len(v) > 1 and v[1] is not None else None) for k, v in dof_settings.items()} if dof_settings else None
+        return set_foundation_links(
+            _drv(), floor, link_type=link_type, foundation_names=names,
+            all_foundations=all_elements, dof_settings=dofs, apply=apply,
+        )
+    if t.startswith("laj"):
+        return set_slab_fixity(
+            _drv(), floor, mode=mode, bar_names=names, slab_name=slab_name, apply=apply,
+        )
+    raise ValueError("target deve ser 'vigas', 'fundacoes' ou 'lajes'.")
+
+
+@mcp.tool()
+def eberick_cad_copy_data(
+    floor: str,
+    source_name: Optional[str] = None,
+    source_xy: Optional[List[float]] = None,
+    properties: Optional[List[str]] = None,
+    target_names: Optional[List[str]] = None,
+    target_floors: Optional[List[str]] = None,
+    scope: Optional[str] = None,
+    elem_type: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Executa `cpdados` (Copiar dados) de um elemento referência (ex.: laje L1, viga V2, pilar P1)
+    para outros elementos (`target_names`) ou pavimentos inteiros (`target_floors`).
+    Use `properties` com nomes parciais dos campos (ex.: ['geometria', 'grupo de carga', 'carga extra']) ou ['todos'].
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_editor import copy_data
+    return copy_data(
+        _drv(),
+        floor_name=floor,
+        source_name=source_name,
+        source_xy=(float(source_xy[0]), float(source_xy[1])) if source_xy else None,
+        properties=properties,
+        target_names=target_names,
+        target_floors=target_floors,
+        scope=scope,
+        elem_type=elem_type,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_beam_ops(
+    floor: str,
+    action: str,
+    beam_names: Optional[List[str]] = None,
+    beam_name: Optional[str] = None,
+    node_name: Optional[str] = None,
+    point_xy: Optional[List[float]] = None,
+    camber_cm: Optional[float] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Operações CAD de vigas: `action='unificar'` (`unif`), `action='dividir'` (`div`),
+    ou `action='contraflecha'` (`cf`). Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_editor import add_camber, divide_beam, unify_beams
+    a = action.strip().lower()
+    if a in ("unificar", "unif"):
+        return unify_beams(_drv(), floor, beam_names or [], sublevel=sublevel, apply=apply)
+    if a in ("dividir", "div"):
+        return divide_beam(
+            _drv(), floor, beam_name or (beam_names[0] if beam_names else ""),
+            point_xy=(float(point_xy[0]), float(point_xy[1])) if point_xy else None,
+            node_name=node_name, sublevel=sublevel, apply=apply,
+        )
+    if a in ("contraflecha", "cf"):
+        if camber_cm is None:
+            raise ValueError("Informe `camber_cm` para contraflecha.")
+        return add_camber(
+            _drv(), floor, value_cm=camber_cm, beam_name=beam_name,
+            point_xy=(float(point_xy[0]), float(point_xy[1])) if point_xy else None,
+            sublevel=sublevel, apply=apply,
+        )
+    raise ValueError("action deve ser 'unificar', 'dividir' ou 'contraflecha'.")
+
+
+@mcp.tool()
+def eberick_cad_pillar_and_section(
+    floor: str,
+    action: str,
+    name: str,
+    elem_type: str = "pilar",
+    angle: Optional[float] = None,
+    face_xy: Optional[List[float]] = None,
+    fix_at: Optional[str] = None,
+    dest_xy: Optional[List[float]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Operações CAD de pilares, fixação de seção e textos:
+      - `action='girar'` (`girar`): gira pilar por `angle` graus
+      - `action='fixar_secao'` (`fixarsec`/`fixviga`/`fixtrecho`): fixa seção (centro ou face/vértice)
+      - `action='mover_texto'` (`postextopilar`/`posnome`): reposiciona texto de pilar ou laje para `dest_xy`
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_editor import fix_section, reposition_text, rotate_pillar
+    a = action.strip().lower()
+    if a == "girar":
+        if angle is None:
+            raise ValueError("Informe `angle` em graus.")
+        return rotate_pillar(_drv(), floor, name, angle=angle, sublevel=sublevel, apply=apply)
+    if a == "fixar_secao":
+        return fix_section(
+            _drv(), floor, elem_type=elem_type, name=name, center=(face_xy is None),
+            face_or_vertex_xy=(float(face_xy[0]), float(face_xy[1])) if face_xy else None,
+            fix_point_or_dist=fix_at, sublevel=sublevel, apply=apply,
+        )
+    if a == "mover_texto":
+        if not dest_xy:
+            raise ValueError("Informe `dest_xy=[x, y]`.")
+        return reposition_text(
+            _drv(), floor, elem_type=elem_type, name=name,
+            dest_xy=(float(dest_xy[0]), float(dest_xy[1])), sublevel=sublevel, apply=apply,
+        )
+    raise ValueError("action deve ser 'girar', 'fixar_secao' ou 'mover_texto'.")
+
+
+@mcp.tool()
+def eberick_cad_node(
+    floor: str,
+    action: str,
+    points: List[List[float]],
+    bar_name: Optional[str] = None,
+    new_xy: Optional[List[float]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Operações de nós: `criar` (`no`), `remover` (`elimno`), `unir` (`unirno`), `reposicionar` (`reposicionar`). Dry-run por padrão."""
+    from eberick_agent.core.cad_editor import manage_nodes
+    return manage_nodes(
+        _drv(), floor, action=action,
+        points=[(float(p[0]), float(p[1])) for p in points],
+        bar_name=bar_name,
+        new_xy=(float(new_xy[0]), float(new_xy[1])) if new_xy else None,
+        sublevel=sublevel, apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_opening(
+    floor: str,
+    kind: str,
+    point_xy: Optional[List[float]] = None,
+    p2_xy: Optional[List[float]] = None,
+    radius: Optional[float] = None,
+    slab_name: Optional[str] = None,
+    beam_name: Optional[str] = None,
+    hole_orientation: str = "Horizontal",
+    hole_shape: str = "Circular",
+    width_b: float = 10.0,
+    height_h: float = 10.0,
+    dist_top: float = 10.0,
+    dist_face: float = 10.0,
+    remove_elements: str = "Vigas e lajes",
+    remove_floors: Optional[List[str]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Vazio (`vazio`), furos em laje (`furo_ret`/`furo_circ`), furo em viga (`furo_viga`) e remover furos (`remover`). Dry-run por padrão."""
+    from eberick_agent.core.cad_editor import manage_openings
+    return manage_openings(
+        _drv(), floor, kind=kind,
+        point_xy=(float(point_xy[0]), float(point_xy[1])) if point_xy else None,
+        p2_xy=(float(p2_xy[0]), float(p2_xy[1])) if p2_xy else None,
+        radius=radius, slab_name=slab_name, beam_name=beam_name,
+        hole_orientation=hole_orientation, hole_shape=hole_shape,
+        width_b=width_b, height_h=height_h, dist_top=dist_top, dist_face=dist_face,
+        remove_elements=remove_elements, remove_floors=remove_floors,
+        sublevel=sublevel, apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_load(
+    floor: str,
+    kind: str,
+    action_type: str = "Adicional",
+    value: float = 0.0,
+    points: Optional[List[List[float]]] = None,
+    target_names: Optional[List[str]] = None,
+    fz_tf: float = 0.0,
+    fx_tf: float = 0.0,
+    fy_tf: float = 0.0,
+    replace_existing: bool = False,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lança ou remove cargas no croqui: `linear`, `concentrada`, `area`, `remover`. Dry-run por padrão."""
+    from eberick_agent.core.cad_editor import manage_loads
+    return manage_loads(
+        _drv(), floor, kind=kind, action_type=action_type, value=value,
+        points=[(float(p[0]), float(p[1])) for p in points] if points else None,
+        target_names=target_names, fx_tf=fx_tf, fy_tf=fy_tf, fz_tf=fz_tf,
+        replace_existing=replace_existing, sublevel=sublevel, apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_cut(
+    floor: str,
+    kind: str = "projeto",
+    label: str = "A",
+    scale: str = "1:50",
+    projection: str = "corrente",
+    p1_xy: Optional[List[float]] = None,
+    p2_xy: Optional[List[float]] = None,
+    limit_xy: Optional[List[float]] = None,
+    beam_names: Optional[List[str]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lança corte no projeto (`projeto`), corte na forma (`forma`/`remover_forma`) ou renumera cortes (`renumerar`). Dry-run por padrão."""
+    from eberick_agent.core.cad_editor import manage_cuts
+    return manage_cuts(
+        _drv(), floor, kind=kind, label=label, scale=scale, projection=projection,
+        p1_xy=(float(p1_xy[0]), float(p1_xy[1])) if p1_xy else None,
+        p2_xy=(float(p2_xy[0]), float(p2_xy[1])) if p2_xy else None,
+        limit_xy=(float(limit_xy[0]), float(limit_xy[1])) if limit_xy else None,
+        beam_names=beam_names, sublevel=sublevel, apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_cad_renumber(
+    floor: str,
+    scope: str = "pavimento",
+    tolerance_cm: float = 50.0,
+    select_all: bool = True,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Renumera elementos estruturais (`rentodos`: 'pavimento' ou 'projeto'). Dry-run por padrão."""
+    from eberick_agent.core.cad_editor import renumber_elements
+    return renumber_elements(_drv(), floor, scope=scope, tolerance_cm=tolerance_cm, select_all=select_all, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_check(floor: str, check: str = "lancamento") -> Dict[str, Any]:
+    """Executa verificação CAD somente-leitura: `lancamento` (`veriflan`), `proximidades` (`verifprox`) ou `prumadas` (`verifprum`)."""
+    from eberick_agent.core.cad_editor import check_model_cad
+    return check_model_cad(_drv(), floor, check=check)
+
+
+@mcp.tool()
+def eberick_cad_measure(points: List[List[float]], floor: Optional[str] = None, sublevel: Optional[str] = None) -> Dict[str, Any]:
+    """Mede distâncias/ângulos/perímetro no croqui (`medir`, somente-leitura) lendo a janela flutuante do Eberick."""
+    from eberick_agent.core.cad_draw import measure_distance
+    return measure_distance(_drv(), points=[(float(p[0]), float(p[1])) for p in points], floor_name=floor, sublevel=sublevel)
+
+
+@mcp.tool()
+def eberick_cad_draw(
+    floor: str,
+    kind: str,
+    points: Optional[List[List[float]]] = None,
+    text: Optional[str] = None,
+    angle: float = 0.0,
+    alignment: str = "início",
+    layer: Optional[str] = None,
+    radius: Optional[float] = None,
+    width: float = 0.0,
+    orientation: str = "horizontal",
+    dim_mode: str = "cota",
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Desenha no croqui: `linha`, `poligonal`, `retangulo`, `circulo`, `arco`, `barra`, `brigida`,
+    `texto` (usa `text` + `points[0]`), ou `cota` (usa `points=[p1, p2, pos]` + `orientation` + `dim_mode`).
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_draw import draw_dimension, draw_geometry, draw_text
+    k = kind.strip().lower()
+    pts = [(float(p[0]), float(p[1])) for p in (points or [])]
+    if k == "texto":
+        if not text or not pts:
+            raise ValueError("'texto' exige `text` e `points=[[x, y]]`.")
+        return draw_text(_drv(), floor, text=text, position_xy=pts[0], angle=angle, alignment=alignment, layer=layer, sublevel=sublevel, apply=apply)
+    if k == "cota":
+        if len(pts) < 3:
+            raise ValueError("'cota' exige `points=[p1, p2, pos]`.")
+        return draw_dimension(_drv(), floor, p1=pts[0], p2=pts[1], position_xy=pts[2], orientation=orientation, mode=dim_mode, extra_points=pts[3:] or None, sublevel=sublevel, apply=apply)
+    return draw_geometry(_drv(), floor, kind=k, points=pts, radius=radius, width=width, sublevel=sublevel, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_line_tool(
+    floor: str,
+    tool: str,
+    ref_xy: Optional[List[float]] = None,
+    target_points: Optional[List[List[float]]] = None,
+    names: Optional[List[str]] = None,
+    side_xy: Optional[List[float]] = None,
+    distance: Optional[float] = None,
+    p1_xy: Optional[List[float]] = None,
+    p2_xy: Optional[List[float]] = None,
+    angle: Optional[float] = None,
+    count: int = 1,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Ferramentas CAD de linhas, transformações e undo/redo:
+      - Linhas: `estender`, `ajustar`, `offset`, `cortar`, `unir`
+      - Transformações: `mover`, `copiar`, `rotacionar`, `espelhar`, `alinhoriz`, `alinvert`
+      - Histórico: `desfazer`, `refazer`
+    Dry-run por padrão (`apply=False`).
+    """
+    from eberick_agent.core.cad_draw import line_tool, transform_elements
+    from eberick_agent.core.cad_editor import undo_redo
+    t = tool.strip().lower()
+    if t in ("desfazer", "refazer", "undo", "redo"):
+        return undo_redo(_drv(), floor_name=floor, action=t, count=count, apply=apply)
+    if t in ("estender", "ajustar", "offset", "cortar", "unir"):
+        if not ref_xy:
+            raise ValueError(f"'{t}' exige `ref_xy=[x, y]`.")
+        return line_tool(
+            _drv(), floor, tool=t, ref_xy=(float(ref_xy[0]), float(ref_xy[1])),
+            target_points=[(float(p[0]), float(p[1])) for p in target_points] if target_points else None,
+            side_xy=(float(side_xy[0]), float(side_xy[1])) if side_xy else None,
+            distance=distance,
+            p1_xy=(float(p1_xy[0]), float(p1_xy[1])) if p1_xy else None,
+            p2_xy=(float(p2_xy[0]), float(p2_xy[1])) if p2_xy else None,
+            sublevel=sublevel, apply=apply,
+        )
+    if t in ("mover", "copiar", "rotacionar", "espelhar", "alinhoriz", "alinvert"):
+        if not p1_xy:
+            raise ValueError(f"'{t}' exige `p1_xy` como ponto base / pivô / eixo 1.")
+        return transform_elements(
+            _drv(), floor, action=t,
+            select_points=[(float(p[0]), float(p[1])) for p in target_points] if target_points else None,
+            names=names,
+            base_xy=(float(p1_xy[0]), float(p1_xy[1])),
+            dest_xy=(float(p2_xy[0]), float(p2_xy[1])) if p2_xy else None,
+            angle=angle, sublevel=sublevel, apply=apply,
+        )
+    raise ValueError(f"tool inválido: '{tool}'.")
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()
