@@ -335,16 +335,11 @@ def _write_bitolas_subdialog(
 
 
 def _read_etapas_subdialog(drv: EberickDriver, parent_dh: int) -> Dict[str, Any]:
-    """Lê as idades (dias) das 4 etapas construtivas de Pilares e Vigas pré-moldados (`id=286`)."""
+    """Lê a tabela completa `Etapas construtivas` (`id=286`) com todas as 5 colunas (Etapas, Idade, fckj, fctj, Ecj) para Pilares e Vigas."""
+    from eberick_agent.core.tgrid_reader import read_etapas_table
     sh, st = _open_subdialog(drv, parent_dh, 286)
     if not sh:
         return {"error": "Subdiálogo Etapas construtivas não abriu"}
-    stage_keys = [
-        "desforma_armazenamento_dias",
-        "transporte_dias",
-        "montagem_dias",
-        "construcao_preliminar_dias",
-    ]
     out: Dict[str, Any] = {}
     try:
         for tab_lbl, tab_key in [("Pilares", "pilares"), ("Vigas", "vigas")]:
@@ -353,27 +348,7 @@ def _read_etapas_subdialog(drv: EberickDriver, parent_dh: int) -> Dict[str, Any]
                 safe_sleep(0.2)
             except Exception:
                 pass
-            gc = [None]
-            def _gcb(ch, _):
-                if win32gui.GetClassName(ch) == "TGridClient16" and win32gui.IsWindowVisible(ch):
-                    gc[0] = ch
-                return True
-            win32gui.EnumChildWindows(sh, _gcb, None)
-            if not gc[0]:
-                continue
-            r = win32gui.GetWindowRect(gc[0])
-            tab_data = {}
-            for row_i, sk in enumerate(stage_keys):
-                mouse.double_click(coords=(r[0] + 225, r[1] + 10 + row_i * 21))
-                safe_sleep(0.14)
-                ed_val = [None]
-                def _ecb(ch, _):
-                    if win32gui.GetClassName(ch) == "Edit" and win32gui.IsWindowVisible(ch):
-                        ed_val[0] = get_win_text(ch)
-                    return True
-                win32gui.EnumChildWindows(sh, _ecb, None)
-                tab_data[sk] = _parse_num_if_possible(ed_val[0]) if ed_val[0] is not None else None
-            out[tab_key] = tab_data
+            out[tab_key] = read_etapas_table(sh)
         return out
     finally:
         drv.close_dialog(sh)
@@ -508,14 +483,23 @@ def _read_materiais_semantic(drv: EberickDriver, dh: int, include_subdialogs: bo
                 drv.close_dialog(sh)
                 safe_sleep(0.22)
 
+    if _should_read_sub("detalhes"):
+        from eberick_agent.core.tgrid_reader import read_detalhes_verificacao_table
+        sh, _ = _open_subdialog(drv, dh, 169)
+        if sh:
+            try:
+                data["avisos"]["verificacao_parametros"] = read_detalhes_verificacao_table(sh)
+            finally:
+                drv.close_dialog(sh)
+                safe_sleep(0.22)
+
     if _should_read_sub("barras"):
+        from eberick_agent.core.tgrid_reader import read_armadura_table
         sh, _ = _open_subdialog(drv, dh, 166)
         if sh:
             try:
-                data["barras"] = {
-                    "designacao": _get_combo_selected_text(sh, 501),
-                    "diametros_padrao_mm": ALL_BAR_DIAMETERS_MM,
-                }
+                desig = _get_combo_selected_text(sh, 501)
+                data["barras"] = read_armadura_table(sh, designacao=desig)
             finally:
                 drv.close_dialog(sh)
                 safe_sleep(0.22)
@@ -909,6 +893,66 @@ def _collect_ctrl_map_for_generic(schema_dict: Dict[str, Any]) -> Dict[str, Dict
 # 3. API PÚBLICA: READ / WRITE SEMÂNTICO PARA QUALQUER CONFIGURAÇÃO
 # ==============================================================================
 
+def _extract_dialog_tgrids(dlg_hwnd: int, sc: Dict[str, Any]) -> Dict[str, Any]:
+    """Detecta e lê automaticamente qualquer tabela `TGrid16` visível em um diálogo/aba genérico."""
+    has_grid = any(c.get("class") == "TGrid16" for c in (sc.get("controls") or []))
+    if not has_grid:
+        return {}
+    from eberick_agent.core.tgrid_reader import read_tgrid_table
+    grids: List[int] = []
+    def _cb(ch, _):
+        if win32gui.GetClassName(ch) == "TGrid16" and win32gui.IsWindowVisible(ch):
+            grids.append(ch)
+        return True
+    win32gui.EnumChildWindows(dlg_hwnd, _cb, None)
+    if not grids:
+        return {}
+    if len(grids) == 1:
+        return {"tabela": read_tgrid_table(dlg_hwnd, grid_hwnd=grids[0])}
+    return {"tabelas": [read_tgrid_table(dlg_hwnd, grid_hwnd=g) for g in grids]}
+
+
+def _infer_subdialog_from_path(path_filter: Optional[str]) -> Optional[str]:
+    """Infere qual subdiálogo abrir em `Materiais` quando o usuário passa `--path` (ex.: `elementos.vigas.bitolas`)."""
+    if not path_filter:
+        return None
+    parts = [_slug(p) for p in path_filter.split(".") if p.strip()]
+    if not parts:
+        return None
+    if parts[0] == "elementos" and len(parts) >= 3 and "bitola" in parts[2]:
+        el_k = MATERIAIS_ELEMENT_ALIASES.get(parts[1], parts[1])
+        return f"bitolas_{el_k}"
+    if parts[0] in ("elementos_premoldados", "premoldados"):
+        if len(parts) >= 2 and parts[1] == "etapas":
+            return "etapas"
+        if len(parts) >= 3 and "bitola" in parts[2]:
+            return f"bitolas_pm_{parts[1]}"
+    if parts[0] in ("barras", "fluencia", "classes", "classes_concreto", "protensao"):
+        return "classes" if parts[0] == "classes_concreto" else parts[0]
+    if parts[0] == "avisos" and len(parts) >= 2:
+        return "detalhes"
+    return None
+
+
+def _resolve_dotted_value(tree: Any, path_filter: str) -> Any:
+    """Extrai o ramo exato de um dicionário hierárquico por caminho pontuado (`a.b.c`)."""
+    cur = tree
+    for seg in [p.strip() for p in path_filter.split(".") if p.strip()]:
+        if not isinstance(cur, dict):
+            raise KeyError(f"Caminho '{path_filter}' não encontrado (nó intermediário não é objeto).")
+        if seg in cur:
+            cur = cur[seg]
+            continue
+        sn = _slug(seg)
+        # Try alias or slug match
+        sn_alias = MATERIAIS_ELEMENT_ALIASES.get(sn, sn)
+        matched = next((k for k in cur if _slug(k) in (sn, sn_alias)), None)
+        if matched is None:
+            raise KeyError(f"Chave '{seg}' não encontrada em '{path_filter}'. Disponíveis: {list(cur.keys())}")
+        cur = cur[matched]
+    return cur
+
+
 def read_config_semantic(
     drv: EberickDriver,
     target: str,
@@ -917,18 +961,31 @@ def read_config_semantic(
     all_tabs: bool = False,
     include_subdialogs: bool = False,
     subdialog: Optional[str] = None,
+    path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Lê qualquer janela de configuração do Eberick (100% read-only; fecha com Cancelar)
-    e retorna um JSON hierárquico claro e semântico!
+    e retorna um JSON hierárquico claro e semântico (incluindo tabelas `TGrid16` completas)!
+    Se `path` for informado (ex.: `'elementos.vigas.bitolas'` ou `'barras'`), infere automaticamente
+    o subdiálogo necessário e devolve diretamente aquele trecho filtrado!
     """
     check_abort()
     grupo, cfg_item = resolve_config_target(target, item)
     dh, dt, _ = drv.open_config_dialog(grupo, cfg_item)
     try:
         is_materiais = (grupo.lower() == "projeto" and "materi" in cfg_item.lower())
+        eff_sub = subdialog or (_infer_subdialog_from_path(path) if is_materiais else None)
+
         if is_materiais:
-            sem = _read_materiais_semantic(drv, dh, include_subdialogs=include_subdialogs, subdialog_filter=subdialog)
+            sem = _read_materiais_semantic(drv, dh, include_subdialogs=include_subdialogs, subdialog_filter=eff_sub)
+            if path:
+                return {
+                    "grupo": grupo,
+                    "item": cfg_item,
+                    "dialogo": dt,
+                    "path": path,
+                    "value": _resolve_dotted_value(sem, path),
+                }
             return {
                 "grupo": grupo,
                 "item": cfg_item,
@@ -937,15 +994,15 @@ def read_config_semantic(
                 "configuracoes": sem,
             }
 
-        # Generic GroupBox hierarchical reader (supports tabs & subdialogs!)
+        # Generic GroupBox hierarchical reader (supports tabs, subdialogs AND embedded TGrid16 tables!)
         if tab:
             sel_tab = drv.select_dialog_tab(dh, tab)
             sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
-            sem = _build_generic_semantic_tree(sc)
+            sem = {**_build_generic_semantic_tree(sc), **_extract_dialog_tgrids(dh, sc)}
             sub_data = {}
-            if subdialog or include_subdialogs:
-                sub_data = _read_generic_subdialogs(drv, dh, sc, subdialog_filter=subdialog)
-            return {
+            if eff_sub or include_subdialogs:
+                sub_data = _read_generic_subdialogs(drv, dh, sc, subdialog_filter=eff_sub)
+            res: Dict[str, Any] = {
                 "grupo": grupo,
                 "item": cfg_item,
                 "dialogo": dt,
@@ -954,6 +1011,9 @@ def read_config_semantic(
                 "configuracoes": sem,
                 **({"subdialogos": sub_data} if sub_data else {}),
             }
+            if path:
+                return {"grupo": grupo, "item": cfg_item, "dialogo": dt, "aba": sel_tab, "path": path, "value": _resolve_dotted_value(sem, path)}
+            return res
 
         sc = drv.dump_dialog_schema(dh, crawl_tabs=all_tabs)
         if sc.get("tabs"):
@@ -963,6 +1023,8 @@ def read_config_semantic(
                     "_aba": t["name"],
                     **_build_generic_semantic_tree(t),
                 }
+            if path:
+                return {"grupo": grupo, "item": cfg_item, "dialogo": dt, "path": path, "value": _resolve_dotted_value(tabs_sem, path)}
             return {
                 "grupo": grupo,
                 "item": cfg_item,
@@ -971,10 +1033,13 @@ def read_config_semantic(
                 "abas": tabs_sem,
             }
 
-        sem = _build_generic_semantic_tree(sc)
+        sem = {**_build_generic_semantic_tree(sc), **_extract_dialog_tgrids(dh, sc)}
         sub_data = {}
-        if subdialog or include_subdialogs:
-            sub_data = _read_generic_subdialogs(drv, dh, sc, subdialog_filter=subdialog)
+        if eff_sub or include_subdialogs:
+            sub_data = _read_generic_subdialogs(drv, dh, sc, subdialog_filter=eff_sub)
+        if path:
+            pool = {**sem, **sub_data}
+            return {"grupo": grupo, "item": cfg_item, "dialogo": dt, "path": path, "value": _resolve_dotted_value(pool, path)}
         return {
             "grupo": grupo,
             "item": cfg_item,
@@ -1004,7 +1069,11 @@ def _read_generic_subdialogs(drv: EberickDriver, dh: int, sc: Dict[str, Any], su
                 try:
                     sub_sc = drv.dump_dialog_schema(sh, crawl_tabs=False)
                     k = _slug(st or txt)
-                    out[k] = {"_titulo": st, **_build_generic_semantic_tree(sub_sc)}
+                    out[k] = {
+                        "_titulo": st,
+                        **_build_generic_semantic_tree(sub_sc),
+                        **_extract_dialog_tgrids(sh, sub_sc),
+                    }
                 finally:
                     drv.close_dialog(sh)
                     safe_sleep(0.22)

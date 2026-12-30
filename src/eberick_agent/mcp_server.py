@@ -1513,17 +1513,19 @@ def eberick_config_read(
     all_tabs: bool = False,
     include_subdialogs: bool = False,
     subdialog: Optional[str] = None,
+    path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Lê qualquer janela de configuração em JSON semântico hierárquico (100% read-only; fecha com Cancelar).
-    Use `target='materiais'` (com `include_subdialogs=True` ou `subdialog='bitolas_vigas'`) para ler
-    concretos, cobrimentos, bitolas longitudinais/transversais, etapas pré-moldadas e fluência;
-    ou qualquer alias (`vento`, `analise`, `acoes`, `els`, `dimensionamento`, `detalhamento`, `incendio`, `sismo`) ou `(Grupo, Item)`.
+    Lê qualquer janela de configuração em JSON semântico hierárquico (100% read-only; fecha com Cancelar),
+    incluindo tabelas `TGrid16` completas (ex.: Armadura/Barras com 11 colunas e 24 linhas, Etapas construtivas,
+    Verificação dos parâmetros, Rigidez axial, etc.).
+    Use `path` (ex.: `target='materiais', path='elementos.vigas.bitolas'` ou `path='barras'`) para inferir o
+    subdiálogo automaticamente e retornar apenas o ramo desejado!
     """
     from eberick_agent.core.config_semantic import read_config_semantic
     return read_config_semantic(
         _drv(), target=target, item=item, tab=tab, all_tabs=all_tabs,
-        include_subdialogs=include_subdialogs, subdialog=subdialog,
+        include_subdialogs=include_subdialogs, subdialog=subdialog, path=path,
     )
 
 

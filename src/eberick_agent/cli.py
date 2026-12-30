@@ -1849,6 +1849,7 @@ def cmd_config_read(args):
         all_tabs=args.all_tabs,
         include_subdialogs=args.include_subdialogs,
         subdialog=args.subdialog,
+        path=args.path,
     )
     if args.out_json:
         jp = os.path.abspath(args.out_json)
@@ -2910,8 +2911,9 @@ def build_parser():
     p_crd.add_argument("item", nargs="?", default=None, help="Nome da janela (obrigatório apenas se target for o Grupo)")
     p_crd.add_argument("--tab", help="Ler apenas uma aba específica (ex.: Vigas, Lajes, Combinações)")
     p_crd.add_argument("--all-tabs", action="store_true", help="Ler todas as abas internas da janela")
-    p_crd.add_argument("--include-subdialogs", action="store_true", help="Entrar nos subdiálogos (ex.: Bitolas de todos os elementos, Etapas, Fluência, Barras)")
-    p_crd.add_argument("--subdialog", help="Ler apenas um subdiálogo específico (ex.: bitolas_vigas, fluencia, etapas, barras)")
+    p_crd.add_argument("--include-subdialogs", action="store_true", help="Entrar nos subdiálogos (ex.: Bitolas de todos os elementos, Etapas, Fluência, Barras, Detalhes)")
+    p_crd.add_argument("--subdialog", help="Ler apenas um subdiálogo específico (ex.: bitolas_vigas, fluencia, etapas, barras, detalhes)")
+    p_crd.add_argument("--path", help="Filtrar retorno para um ramo pontuado específico (infere subdiálogo automaticamente! Ex.: elementos.vigas.bitolas ou barras)")
     p_crd.add_argument("--out-json", help="Salvar JSON semântico em arquivo")
     p_crd.set_defaults(func=cmd_config_read)
 

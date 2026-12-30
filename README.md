@@ -127,6 +127,8 @@ eberick-cli analyze report "caminho\do\projeto" --include-errors --out-md "relat
 eberick-cli analyze deflections --out-md "tabela_deslocamentos.md"
 eberick-cli analyze elements --project-dir "caminho\do\projeto" --out-md "relatorio_elementos.md"
 eberick-cli config list
+eberick-cli config read materiais --path elementos.vigas.bitolas
+eberick-cli config read materiais --path barras
 eberick-cli config read materiais --include-subdialogs
 eberick-cli config write materiais --set "aplicacao.escopo=Projeto inteiro" --set elementos.vigas.concreto=C-25 --set elementos.vigas.bitolas.longitudinais_mm=8.0,10.0,12.5,16.0 --apply
 eberick-cli config audit --out-md "auditoria_config.md" --out-json "auditoria_config.json"
