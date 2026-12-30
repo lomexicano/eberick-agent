@@ -194,6 +194,7 @@ def _read_crq_raw_entities(crq_path: str) -> Dict[str, Any]:
                 "espessura_cm": round(_f(cur.get("672")), 2),
                 "acidental_kgf_m2": acid,
                 "revestimento_kgf_m2": rev,
+                "bordo_ids": list(cur.get("523", [])),
                 "num_bordos": len(cur.get("523", [])),
             })
         elif cur_type == "ElementoBarra" and "3" in cur:
@@ -350,10 +351,27 @@ def parse_crq_elements(
             "origem": "crq",
         })
 
-    # 3. Lajes
+    # 3. Lajes (computando centroide interior a partir dos bordos 523 -> trechos/barras!)
+    barras_by_id = {b["id"]: b for b in raw["barras"]}
     for lj in raw["lajes"]:
         if not lj["name"]:
             continue
+        pts_xy = []
+        for bid in lj.get("bordo_ids") or []:
+            seg = trechos.get(bid) or barras_by_id.get(bid)
+            if seg:
+                p1, p2 = nodes.get(seg["n1"]), nodes.get(seg["n2"])
+                if p1:
+                    pts_xy.append((p1["x"] + seg.get("dx1", 0.0), p1["y"] + seg.get("dy1", 0.0)))
+                if p2:
+                    pts_xy.append((p2["x"] + seg.get("dx2", 0.0), p2["y"] + seg.get("dy2", 0.0)))
+        centroide = None
+        bbox = None
+        if pts_xy:
+            xs = [p[0] for p in pts_xy]
+            ys = [p[1] for p in pts_xy]
+            centroide = [round(sum(xs) / len(xs), 2), round(sum(ys) / len(ys), 2)]
+            bbox = [round(min(xs), 2), round(min(ys), 2), round(max(xs), 2), round(max(ys), 2)]
         elements.append({
             "pavimento": floor_name,
             "subnivel": sublevel,
@@ -363,6 +381,8 @@ def parse_crq_elements(
                 "subtipo": lj["subtipo"],
                 "espessura_cm": lj["espessura_cm"],
                 "num_bordos": lj["num_bordos"],
+                "centroide_cm": centroide,
+                "bbox_cm": bbox,
             },
             "cargas": {
                 "revestimento_kgf_m2": lj["revestimento_kgf_m2"],

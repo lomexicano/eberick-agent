@@ -944,6 +944,152 @@ def eberick_optimize_run(
 
 
 @mcp.tool()
+def eberick_cad_prompt(floor: Optional[str] = None, sublevel: Optional[str] = None) -> Dict[str, Any]:
+    """Lê o texto atual exibido ao lado da caixa `Comando` no rodapé do Eberick
+    (ex.: 'Comando', 'Linha-Primeiro ponto', 'Linha-Segundo ponto') + diálogos abertos."""
+    from eberick_agent.core.cad_editor import read_cad_prompt
+    return read_cad_prompt(_drv(), floor_name=floor, sublevel=sublevel)
+
+
+@mcp.tool()
+def eberick_cad_send(
+    text: str = "",
+    floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    cancel_before: bool = False,
+    expect_prompt: Optional[str] = None,
+    end_esc: bool = False,
+) -> Dict[str, Any]:
+    """Envia QUALQUER comando, coordenada ('100,200') ou Enter vazio ('') para a barra de comandos
+    CAD do Eberick SEM cancelar o comando em curso, retornando prompt_before, prompt_after,
+    matched_expect e eventuais diálogos abertos."""
+    from eberick_agent.core.cad_editor import send_cad_input
+    return send_cad_input(
+        _drv(),
+        text=text,
+        floor_name=floor,
+        sublevel=sublevel,
+        cancel_before=cancel_before,
+        expect_prompt=expect_prompt,
+        end_esc=end_esc,
+    )
+
+
+@mcp.tool()
+def eberick_cad_locate(
+    floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    names: Optional[List[str]] = None,
+    regex: Optional[str] = None,
+    types: Optional[List[str]] = None,
+    crq_path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Localiza elementos no croqui e retorna coordenadas exatas (`pick_xy`) para seleção via
+    linha de comando CAD (pilares no centro, vigas no ponto médio do eixo real com excentricidades,
+    lajes no centroide interno). Funciona online ou offline via crq_path."""
+    from eberick_agent.core.cad_editor import locate_elements_in_croqui
+    return locate_elements_in_croqui(
+        drv=None if crq_path else _drv(),
+        floor_name=floor,
+        sublevel=sublevel,
+        names=names,
+        regex=regex,
+        elem_types=types,
+        crq_path=crq_path,
+    )
+
+
+@mcp.tool()
+def eberick_cad_delete(
+    floor: str,
+    names: Optional[List[str]] = None,
+    regex: Optional[str] = None,
+    types: Optional[List[str]] = None,
+    coords: Optional[List[List[float]]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Deleta elementos no croqui usando o comando nativo `apagar` (por nome, regex, tipo ou coordenada).
+    Dry-run por padrão sem apply=True."""
+    from eberick_agent.core.cad_editor import delete_elements
+    c_tuples = [(float(p[0]), float(p[1])) for p in coords] if coords else None
+    return delete_elements(_drv(), floor, names=names, regex=regex, elem_types=types, coords=c_tuples, sublevel=sublevel, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_beam_to_bar(
+    floor: str,
+    beam_names: List[str],
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Transforma uma ou mais vigas em barras de contorno (`convvb`). Dry-run sem apply=True."""
+    from eberick_agent.core.cad_editor import beams_to_bars
+    return beams_to_bars(_drv(), floor, beam_names, sublevel=sublevel, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_pillar_to_node(
+    floor: str,
+    pillar_names: List[str],
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Transforma um ou mais pilares em nós (`convpn`). Dry-run sem apply=True."""
+    from eberick_agent.core.cad_editor import pillars_to_nodes
+    return pillars_to_nodes(_drv(), floor, pillar_names, sublevel=sublevel, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_convert_pillar(
+    floor: str,
+    pillar_names: List[str],
+    to_mode: str = "pilar_fundacao",
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Converte pilar <-> fundação (`to_mode`: 'pilar_fundacao' [convpf] | 'fundacao' [convpff] | 'pilar' [convfp]).
+    Dry-run sem apply=True."""
+    from eberick_agent.core.cad_editor import pillars_to_foundations
+    return pillars_to_foundations(_drv(), floor, pillar_names, mode=to_mode, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_remove_stack(
+    floor: str,
+    pillar_names: List[str],
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Remove a prumada inteira de um ou mais pilares em todos os pavimentos (`elimprum`). Dry-run sem apply=True."""
+    from eberick_agent.core.cad_editor import remove_pillar_stack
+    return remove_pillar_stack(_drv(), floor, pillar_names, apply=apply)
+
+
+@mcp.tool()
+def eberick_cad_add_beam_span(
+    floor: str,
+    beam_name: str,
+    to_node_name: Optional[str] = None,
+    to_xy: Optional[List[float]] = None,
+    via_points: Optional[List[List[float]]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Adiciona um novo trecho a uma viga existente (`aditrecho`) até outro pilar/nó (`to_node_name`)
+    ou coordenada (`to_xy=[x,y]`). Dry-run sem apply=True."""
+    from eberick_agent.core.cad_editor import add_beam_span
+    return add_beam_span(
+        _drv(),
+        floor,
+        beam_name,
+        to_xy=(float(to_xy[0]), float(to_xy[1])) if to_xy else None,
+        to_node_name=to_node_name,
+        via_points=[(float(p[0]), float(p[1])) for p in via_points] if via_points else None,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()
