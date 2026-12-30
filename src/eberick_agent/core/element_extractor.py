@@ -472,10 +472,14 @@ def _ensure_pilar_resultado_tab(drv: EberickDriver, pw: int, grid_r: int, nt: in
         safe_sleep(0.15)
 
 
-def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 150) -> Dict[str, Any]:
+def extract_pillars_prumada(
+    drv: EberickDriver,
+    max_pillars: int = 150,
+    only_names: Optional[set] = None,
+) -> Dict[str, Any]:
     """
-    Abre 'Pilares em prumada' ('Pilares do projeto') e extrai para cada pilar (incluindo
-    pilares circulares e projetos com >13 pilares via rolagem) e cada lance:
+    Abre 'Pilares em prumada' ('Pilares do projeto') e extrai para cada pilar (ou somente
+    os nomes em `only_names`, em busca rápida) e cada lance:
       - Situação (`Static id=2011`): erro, esbeltez, Fd (tf), barras, taxa (%), As, Mrd/Msd, estribo
       - Bitolas permitidas nos ComboBoxes da guia `Resultado`:
         `Armadura B` (40527), `Armadura H` (40528), `Estribo centro` (40532)
@@ -494,8 +498,11 @@ def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 150) -> Dict[
     gr = win32gui.GetWindowRect(grid_r)
     _ensure_pilar_resultado_tab(drv, pw, grid_r, nt)
 
+    want_set = {n.strip().upper() for n in only_names} if only_names else None
     pillars_out = []
     for _, pname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1547, max_items=max_pillars):
+        if want_set is not None and pname.strip().upper() not in want_set:
+            continue
         lances = []
         seen_lances = set()
         pitch_r = 21
@@ -544,6 +551,8 @@ def extract_pillars_prumada(drv: EberickDriver, max_pillars: int = 150) -> Dict[
             })
 
         pillars_out.append({"pilar": pname, "lances": lances})
+        if want_set is not None and len(pillars_out) >= len(want_set):
+            break
 
     _dismiss_popups()
     return {
@@ -578,6 +587,7 @@ def extract_beams_floor(
     floor_name: str,
     max_beams: int = 150,
     docs_dir: Optional[str] = None,
+    only_names: Optional[set] = None,
 ) -> Dict[str, Any]:
     """
     Abre 'Vigas-<floor_name>', garante o modo `Trechos (Alt+S)`, percorre TODAS as vigas
@@ -621,8 +631,11 @@ def extract_beams_floor(
         except Exception:
             pass
 
+    want_set = {n.strip().upper() for n in only_names} if only_names else None
     beams_out = []
     for _, bname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1796, max_items=max_beams):
+        if want_set is not None and bname.strip().upper() not in want_set:
+            continue
         # --- Guia Nó (garante troca real de aba verificando Edit 40810) ---
         nos = []
         for _try in range(2):
@@ -716,6 +729,8 @@ def extract_beams_floor(
         if bkey in els_by_beam:
             entry["flechas_els"] = els_by_beam[bkey]
         beams_out.append(entry)
+        if want_set is not None and len(beams_out) >= len(want_set):
+            break
 
     _dismiss_popups()
     return {
@@ -925,6 +940,7 @@ def extract_slabs_floor(
     floor_name: str,
     max_slabs: int = 120,
     docs_dir: Optional[str] = None,
+    only_names: Optional[set] = None,
 ) -> Dict[str, Any]:
     """
     Abre 'Lajes-<floor_name>' e extrai:
@@ -961,8 +977,11 @@ def extract_slabs_floor(
     mouse.click(coords=(ntr[0] + 120, nty))
     safe_sleep(0.22)
 
+    want_set = {n.strip().upper() for n in only_names} if only_names else None
     slabs_pos = []
     for _, sname, sy in _iter_grid_rows(grid, mgr[0] + 80, edit_id=1208, max_items=max_slabs):
+        if want_set is not None and sname.strip().upper() not in want_set:
+            continue
         st_parsed = parse_laje_status_text(get_win_text(st410) if st410 else "")
         cx, _, tx, ox = _probe_cell(lw, mgr[0] + 600, sy, expect_id=40204, dismiss_after=True)
         cy, _, ty, oy = _probe_cell(lw, mgr[0] + 870, sy, expect_id=40206, dismiss_after=True)
@@ -989,6 +1008,8 @@ def extract_slabs_floor(
         if skey in els_by_slab:
             entry["flechas_els"] = els_by_slab[skey]
         slabs_pos.append(entry)
+        if want_set is not None and len(slabs_pos) >= len(want_set):
+            break
 
     # --- 2) Guia Negativa ---
     _dismiss_popups()
@@ -1112,6 +1133,7 @@ def extract_foundations_floor(
     kind: str = "Sapatas",
     max_items: int = 120,
     docs_dir: Optional[str] = None,
+    only_names: Optional[set] = None,
 ) -> Dict[str, Any]:
     """Extrai situação estruturada, carga, armaduras e erros (`Static id=2011`) de Sapatas ou Blocos."""
     cls_map = {"sapatas": ("SapataWindow", 40710), "blocos": ("BlocoWindow", 40165)}
@@ -1131,8 +1153,11 @@ def extract_foundations_floor(
         for row in parse_cargas_fundacao_html(os.path.join(docs_dir, "Projeto_CargasFundacao.html")):
             cargas_map[row["elemento"].upper()] = row
 
+    want_set = {n.strip().upper() for n in only_names} if only_names else None
     items = []
     for _, ename, _ in _iter_grid_rows(grid, gr[0] + 95, edit_id=edit_id, max_items=max_items):
+        if want_set is not None and ename.strip().upper() not in want_set:
+            continue
         raw_st = get_win_text(st2011).strip() if st2011 else ""
         parsed = parse_foundation_status_text(raw_st)
         entry: Dict[str, Any] = {
@@ -1146,6 +1171,8 @@ def extract_foundations_floor(
         if ename.upper() in cargas_map:
             entry["cargas_html"] = cargas_map[ename.upper()]
         items.append(entry)
+        if want_set is not None and len(items) >= len(want_set):
+            break
 
     _dismiss_popups()
     return {"tipo": k_low, "pavimento": floor_name, "tab": tab, "count": len(items), "elementos": items}

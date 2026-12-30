@@ -45,6 +45,8 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli ifc link|list|align|cut-plane|options|export`
   - `eberick-cli desenho open|import-dxf|origin|from-ifc`
   - `eberick-cli stair launch|landing`
+  - `eberick-cli elements find [--floor ...] [--sublevel ...] [--name ...] [--regex ...] [--type ...] [--crq ...]`
+  - `eberick-cli elements get [nome] [--floor ...] [--sublevel ...] [--fields geometria,barras,bitolas,taxa_armadura,esforco_max,flecha_diferida_max,flecha_total_max,erro]`
   - `eberick-cli analyze process --preset portico|elu|els|completo|errors|report|deflections|elements`
   - `eberick-cli config get|set` / `cmd <comando_cad>` / `dialog inspect|fill|cancel`
 

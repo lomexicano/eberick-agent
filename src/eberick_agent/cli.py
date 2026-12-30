@@ -163,17 +163,20 @@ def cmd_project_new(args):
 # ------------------------------------------------------------------
 
 def cmd_floors_list(args):
+    from eberick_agent.core.element_query import list_floors_detailed
     drv = _connect(quiet=True)
-    info = drv.list_floors()
+    info = list_floors_detailed(drv)
     if args.json:
         _out(info, True)
     else:
         print(f"Projeto      : {info['projeto']}")
         print(f"Nível do solo: {info['nivel_solo_cm']} cm\n")
-        print(f"{'Pavimento':22s} | {'Altura (cm)':>12s} | {'Nível (cm)':>12s}")
-        print("-" * 52)
+        print(f"{'Pavimento':18s} | {'Altura (cm)':>11s} | {'Nível (cm)':>10s} | {'Subníveis':24s} | {'Processado'}")
+        print("-" * 92)
         for f in info["pavimentos"]:
-            print(f"{f['nome']:22s} | {f['altura_cm']:12.2f} | {f['nivel_cm']:12.2f}")
+            subs = ", ".join(f.get("subniveis") or []) or "-"
+            cats = ", ".join(f.get("categorias_processadas") or []) or "não"
+            print(f"{f['nome']:18s} | {f['altura_cm']:11.2f} | {f['nivel_cm']:10.2f} | {subs:24s} | {cats}")
 
 
 def cmd_floors_building(args):
@@ -865,6 +868,72 @@ def cmd_analyze_deflections(args):
         print(md_text)
 
 
+def _split_csv_list(vals):
+    if not vals:
+        return None
+    out = []
+    for v in vals:
+        out.extend(x.strip() for x in v.split(",") if x.strip())
+    return out or None
+
+
+def cmd_elements_find(args):
+    from eberick_agent.core.element_query import search_elements
+    drv = None if args.crq else _connect(quiet=True)
+    out = search_elements(
+        drv=drv,
+        floors=args.floor,
+        sublevel=args.sublevel,
+        include_sublevels=(not args.no_sublevels),
+        name=args.name,
+        regex=args.regex,
+        elem_types=_split_csv_list(args.type),
+        crq_files=args.crq,
+    )
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp
+    if args.json:
+        _out(out, True)
+    else:
+        print(f"=== Elementos encontrados ({out['count']}) — {out['projeto']} ===")
+        print(f"{'Pavimento':16s} | {'Subnível':22s} | {'Nome':10s} | {'Tipo':14s} | {'Proc.':5s} | Geometria")
+        print("-" * 105)
+        for el in out["elementos"]:
+            sub = el.get("subnivel") or "-"
+            proc = "sim" if el.get("processado") else "não"
+            print(f"{(el.get('pavimento') or '-'):16s} | {sub:22s} | {el['nome']:10s} | {el['tipo']:14s} | {proc:5s} | {el.get('resumo_geometria','')}")
+        if out.get("warnings"):
+            print("\nAvisos:", "; ".join(out["warnings"]))
+
+
+def cmd_elements_get(args):
+    from eberick_agent.core.element_query import get_element_info
+    drv = None if args.crq else _connect(quiet=True)
+    out = get_element_info(
+        drv=drv,
+        name=args.name,
+        regex=args.regex,
+        floors=args.floor,
+        sublevel=args.sublevel,
+        include_sublevels=args.include_sublevels,
+        elem_types=_split_csv_list(args.type),
+        fields=_split_csv_list(args.fields),
+        project_dir=args.project_dir,
+        crq_files=args.crq,
+    )
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, indent=2)
+        out["saved_json"] = jp
+    _out(out, True if args.json else False)
+
+
 def cmd_run_cad(args):
     drv = _connect(quiet=True)
     fields = _parse_kv_list(args.set) if args.set else None
@@ -1507,6 +1576,38 @@ def build_parser():
     p_adef.add_argument("--out-json", help="Salvar tabela consolidada em JSON")
     p_adef.add_argument("--out-md", help="Salvar tabela consolidada em Markdown")
     p_adef.set_defaults(func=cmd_analyze_deflections)
+
+    # elements (Busca e leitura direcionada de elementos — rodados ou não, pavimentos e subníveis!)
+    p_el = sub.add_parser("elements", help="Busca e consulta informações de elementos lançados (rodados ou não), por nome, regex, tipo, pavimento ou subnível")
+    sp_el = p_el.add_subparsers(dest="el_cmd", required=True)
+
+    p_ef = sp_el.add_parser("find", aliases=["search", "list"], help="Busca elementos em todos os pavimentos/subníveis ou filtrados (por nome, regex ou tipo; funciona rodado ou não)")
+    p_ef.add_argument("--floor", action="append", help="Pavimento(s) a pesquisar (repetível; padrão: todos)")
+    p_ef.add_argument("--sublevel", help="Filtrar subnível específico (ex.: '158.8' ou 'Croqui (altura 158.8)')")
+    p_ef.add_argument("--no-sublevels", action="store_true", help="Não exportar/varrer subníveis intermediários")
+    p_ef.add_argument("--name", help="Nome exato ou parcial do elemento (ex.: V7, P14)")
+    p_ef.add_argument("--regex", help="Expressão regular para o nome (ex.: '^V1[0-9]$', '^P[1-5]$')")
+    p_ef.add_argument("--type", action="append", help="Tipo(s): viga, pilar, pilar_fundacao, laje, escada, bloco, sapata, fundacao, barra (repetível ou CSV)")
+    p_ef.add_argument("--crq", action="append", help="[Offline] Ler diretamente de arquivo(s) .crq sem precisar do Eberick aberto")
+    p_ef.add_argument("--out-json", help="Salvar lista encontrada em JSON")
+    p_ef.set_defaults(func=cmd_elements_find)
+
+    p_eg = sp_el.add_parser("get", help="Lê dados detalhados de um elemento pelo nome (ou todos de um pavimento/subnível), escolhendo os campos desejados")
+    p_eg.add_argument("name", nargs="?", help="Nome do elemento (ex.: V7, P14, L11, LE2). Omita para listar todos do pavimento/subnível")
+    p_eg.add_argument("--regex", help="Filtrar por expressão regular (ex.: '^V(7|17)$')")
+    p_eg.add_argument("--floor", action="append", help="Pavimento(s) alvo (repetível; padrão: todos)")
+    p_eg.add_argument("--sublevel", help="Consultar um subnível específico (ex.: '158.8')")
+    p_eg.add_argument("--include-sublevels", action="store_true", help="Incluir subníveis intermediários ao consultar pavimentos")
+    p_eg.add_argument("--type", action="append", help="Filtrar tipo(s): viga, pilar, laje, escada, bloco, sapata, fundacao, barra")
+    p_eg.add_argument(
+        "--fields",
+        action="append",
+        help="Campos desejados (CSV ou repetível): geometria, cargas, barras, bitolas, taxa_armadura, esforco_max, flechas, flecha_imediata_max, flecha_diferida_max, flecha_total_max, erro, all (padrão: all)",
+    )
+    p_eg.add_argument("--project-dir", help="Pasta do projeto ou .prj para enriquecer com HTMLs de cálculo e Diagnóstico ELS")
+    p_eg.add_argument("--crq", action="append", help="[Offline] Ler geometria/cargas diretamente de .crq sem Eberick aberto")
+    p_eg.add_argument("--out-json", help="Salvar resultado em JSON")
+    p_eg.set_defaults(func=cmd_elements_get)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")

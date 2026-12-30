@@ -102,6 +102,10 @@ eberick-cli --json ifc align --from-ifc 400,100,0 --to-struct 0,0,0 --apply
 eberick-cli --json ifc cut-plane --group "Parede" --group "Laje" --group "Porta" --group "Janela" --group "Viga" --apply
 eberick-cli --json desenho import-dxf "Baldrame" "planta_terreo.dxf" --scale-mode auto --orig-scale 1:1 --orig-unit Centímetros
 eberick-cli --json floors import-crq "Baldrame" "examples\exemplo_completo_sintetico.crq"
+eberick-cli floors list
+eberick-cli elements find --floor "Laje 1" --regex "^V1[0-9]$" --type viga
+eberick-cli --json elements get V7 --floor "Laje 1" --fields geometria,barras,flecha_diferida_max,flecha_total_max,erro
+eberick-cli --json elements get P14 --floor "Laje 1" --fields geometria,esforco_max,taxa_armadura,barras,bitolas
 eberick-cli --json analyze process --preset completo --diagnostico --apply
 eberick-cli analyze errors
 eberick-cli analyze report "caminho\do\projeto" --include-errors --out-md "relatorio_executivo.md"
@@ -120,6 +124,7 @@ eberick-cli analyze elements --project-dir "caminho\do\projeto" --out-md "relato
 - [x] **Motor de pré-dimensionamento e otimização geométrica (pré-CRQ):** suporte a entrada por `.ifc`, `.dxf` ou `.json`, escolha de vão usual entre pilares (`3, 4, 5, 6 m`), modo rápido por relações geométricas (`1/10`, `1/12`) e modo analítico com pórtico/esforços diretos (ELU/ELS NBR 6118) + exportação direta para `.crq`.
 - [x] **Processamento estrutural automatizado:** disparo configurável e monitoramento de `Análise → Processar` (ELU, ELS-DEF flechas fissuradas, ELS-VE dinâmica) com leitura de `Resultados` e `Avisos` (`eberick-cli analyze process`).
 - [x] **Extração de avisos, erros (ELU) e flechas (ELS) + Relatório executivo inicial:** leitura da árvore completa de `Dimensionamento dos elementos` (`Erro Dxx` / `Axx` via `analyze errors`), parser de `Diagnostico_estrutura.html` e `Mensagens_da_analise.html` (flechas NBR 6118, Gama-Z, consumo de materiais) e geração de relatório Markdown (`analyze report`).
+- [x] **Busca e consulta direcionada de elementos (rodados ou não):** `floors list` enriquecido com subníveis intermediários e status de processamento; `elements find` (por nome, `--regex`, `--type`, pavimento/subnível ou `.crq` offline) e `elements get` (leitura seletiva por `--fields`: `geometria`, `cargas`, `barras`, `bitolas`, `taxa_armadura`, `esforco_max`, `flecha_imediata_max`, `flecha_diferida_max`, `flecha_total_max`, `erro`), disponíveis via CLI e MCP (`eberick_elements_find`, `eberick_elements_get`).
 - [x] **Extração detalhada de esforços, taxas de armadura, nº de barras, deslocamentos (`Alt+X` + `GDWG`) e bitolas permitidas por elemento:** leitura ao vivo com rolagem automática (>13 elementos) e travas de aba/visão em `Pilares em prumada`, `Vigas` (`Trechos Alt+S`, guias `Nó`/`Vão`/`Cisalhamento`), `Lajes` (`Positiva`/`Negativa`), `Escadas`, `Sapatas` e `Blocos`, tabela completa de deslocamentos de vigas via `Deslocamentos (Alt+X)` + exportação `GDWG` DXF (`analyze deflections` / `eberick_analyze_deflections`), presets de processamento (`portico|elu|els|completo`) e enriquecimento automático com relatórios HTML (`Memória\` e `Documentos\Eberick\`).
 - [ ] **Otimização iterativa de armaduras e seções:** ajuste guiado de seções/vinculações a partir dos erros encontrados.
 - [ ] **Avaliação e racionalização de elementos:** após a otimização de armaduras, identificar elementos que estejam resistindo a pouco esforço e que não sejam essenciais para a estabilidade global do pórtico (em especial pilares e fundações), sugerindo remoções/simplificações ao projetista.

@@ -1604,15 +1604,115 @@ class EberickDriver:
         self._fill_file_dialog(dh, abs_path, confirm=apply)
         return {"floor": floor_name, "action": "import_croqui", "file": abs_path, "applied": apply}
 
-    def export_croqui(self, floor_name, crq_path, apply=True):
-        """Export `floor_name`'s croqui to a .crq file via Edificação -> Exportar croqui..."""
+    def export_croqui(self, floor_name, crq_path, sublevel=None, apply=True):
+        """Export `floor_name`'s croqui (ou subnível, ex.: 'Croqui (altura 158.8)') to a .crq file via Edificação."""
         abs_path = os.path.abspath(crq_path)
         os.makedirs(os.path.dirname(abs_path), exist_ok=True)
         if apply and os.path.exists(abs_path):
             os.remove(abs_path)
-        dh, dt, _ = self._open_edificacao_menu_item("context", "Exportar croqui...", floor_name=floor_name)
+
+        if sublevel:
+            # Expand parent floor and right-click the exact sublevel child node via Win32 ClientToScreen!
+            check_abort()
+            self.ensure_project_open()
+            self.cancel_all()
+            self._bring_to_front_maximized()
+            tv_w32 = self.app_w32.window(handle=self.tree_hwnd).wrapper_object()
+
+            def _find_floor(node):
+                if (node.text() or "").strip().lower() == floor_name.strip().lower():
+                    return node
+                if (node.text() or "").strip().lower() == "pavimentos":
+                    try:
+                        node.expand()
+                        safe_sleep(0.15)
+                    except Exception:
+                        pass
+                for ch in node.children():
+                    r = _find_floor(ch)
+                    if r is not None:
+                        return r
+                return None
+
+            rt = tv_w32.tree_root()
+            fl_node = None
+            while rt is not None and fl_node is None:
+                fl_node = _find_floor(rt)
+                rt = rt.next_item() if hasattr(rt, "next_item") else None
+            if fl_node is None:
+                raise ValueError(f"Pavimento '{floor_name}' não encontrado na árvore Edificação.")
+            try:
+                fl_node.expand()
+                safe_sleep(0.2)
+            except Exception:
+                pass
+
+            sub_needle = sublevel.strip().lower()
+            sub_node = None
+            for ch in fl_node.children():
+                t = (ch.text() or "").strip()
+                if t.lower() == sub_needle or sub_needle in t.lower():
+                    sub_node = ch
+                    break
+            if sub_node is None:
+                raise ValueError(f"Subnível '{sublevel}' não encontrado sob '{floor_name}'.")
+            sub_node.ensure_visible()
+            safe_sleep(0.12)
+            cr = sub_node.client_rect()
+            sx, sy = win32gui.ClientToScreen(self.tree_hwnd, ((cr.left + cr.right) // 2, (cr.top + cr.bottom) // 2))
+            before = {h for h, _, _ in self.list_dialogs()}
+            # Select sublevel node and open Edificação toolbar 'Ferramentas' (tools -> Exportar croqui...)
+            mouse.click(coords=(sx, sy))
+            safe_sleep(0.2)
+            p1 = win32gui.GetParent(self.tree_hwnd)
+            tb = []
+            win32gui.EnumChildWindows(
+                p1,
+                lambda c, _: tb.append(c) if win32gui.GetClassName(c) == "OWL_Window:F" else None,
+                None,
+            )
+            if not tb:
+                raise RuntimeError("Barra de ferramentas 'OWL_Window:F' da Edificação não encontrada.")
+            l, t, r, b = win32gui.GetWindowRect(tb[0])
+            mouse.click(coords=(l + 78, (t + b) // 2))
+            safe_sleep(0.35)
+            popups = []
+            def cb_pop(h, _):
+                if win32gui.IsWindowVisible(h):
+                    _, p = win32process.GetWindowThreadProcessId(h)
+                    if p == self.pid and win32gui.GetClassName(h) in ("#32768", "Qt672QWindowPopupDropShadowSaveBits"):
+                        popups.append(h)
+            win32gui.EnumWindows(cb_pop, None)
+            if not popups:
+                raise RuntimeError(f"Menu 'Ferramentas' da Edificação não abriu para o subnível '{sublevel}'.")
+            clicked = None
+            for mi in self.app_uia.window(handle=popups[0]).descendants(control_type="MenuItem"):
+                txt = (mi.window_text() or "").strip()
+                if "exportar croqui" in txt.lower():
+                    mr = mi.rectangle()
+                    mouse.click(coords=(mr.mid_point().x, mr.mid_point().y))
+                    clicked = txt
+                    break
+            if not clicked:
+                send_keys("{ESC}", pause=0.05)
+                raise ValueError(f"'Exportar croqui...' não encontrado no menu Ferramentas para '{sublevel}'.")
+            safe_sleep(0.55)
+            new_dlgs = [(h, t, c) for h, t, c in self.list_dialogs() if h not in before]
+            if not new_dlgs:
+                raise RuntimeError("Diálogo de exportação de croqui não abriu para o subnível.")
+            dh = new_dlgs[0][0]
+        else:
+            dh, dt, _ = self._open_edificacao_menu_item("context", "Exportar croqui...", floor_name=floor_name)
+
         self._fill_file_dialog(dh, abs_path, confirm=apply)
-        return {"floor": floor_name, "action": "export_croqui", "file": abs_path, "applied": apply, "exists_after": os.path.exists(abs_path)}
+        return {
+            "floor": floor_name,
+            "sublevel": sublevel,
+            "action": "export_croqui",
+            "file": abs_path,
+            "applied": apply,
+            "exists_after": os.path.exists(abs_path),
+        }
 
     # ------------------------------------------------------------------
     # Nova Edificação Wizard (Ctrl+Alt+N — 3-step Qt6 Wizard)

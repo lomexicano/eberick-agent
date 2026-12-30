@@ -312,8 +312,67 @@ def eberick_project_new(
 
 @mcp.tool()
 def eberick_floors_list() -> Dict[str, Any]:
-    """Lê a tabela completa de pavimentos (nomes, alturas, níveis, nível do solo) em 'Propriedades dos pavimentos'."""
-    return _drv().list_floors()
+    """Lê todos os pavimentos (nomes, alturas, níveis, nível do solo), subníveis intermediários
+    (ex.: 'Croqui (altura 158.8)') e quais categorias já estão processadas em cada pavimento."""
+    from eberick_agent.core.element_query import list_floors_detailed
+    return list_floors_detailed(_drv())
+
+
+@mcp.tool()
+def eberick_elements_find(
+    floors: Optional[List[str]] = None,
+    sublevel: Optional[str] = None,
+    include_sublevels: bool = True,
+    name: Optional[str] = None,
+    regex: Optional[str] = None,
+    types: Optional[List[str]] = None,
+    crq_files: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Busca elementos estruturais (rodados OU ainda não processados!) em todos os pavimentos/subníveis
+    ou em pavimentos específicos, filtrando por nome, regex opcional e/ou tipo (viga, pilar,
+    pilar_fundacao, laje, escada, bloco, sapata, fundacao, barra). Se crq_files for informado, roda 100% offline."""
+    from eberick_agent.core.element_query import search_elements
+    return search_elements(
+        drv=None if crq_files else _drv(),
+        floors=floors,
+        sublevel=sublevel,
+        include_sublevels=include_sublevels,
+        name=name,
+        regex=regex,
+        elem_types=types,
+        crq_files=crq_files,
+    )
+
+
+@mcp.tool()
+def eberick_elements_get(
+    name: Optional[str] = None,
+    regex: Optional[str] = None,
+    floors: Optional[List[str]] = None,
+    sublevel: Optional[str] = None,
+    include_sublevels: bool = False,
+    types: Optional[List[str]] = None,
+    fields: Optional[List[str]] = None,
+    project_dir: Optional[str] = None,
+    crq_files: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Lê informações detalhadas de um elemento pelo nome (ou de todos os elementos de um pavimento/subnível),
+    funcionando para elementos rodados ou não. Permite escolher apenas os `fields` desejados:
+    ['geometria', 'cargas', 'barras', 'bitolas', 'taxa_armadura', 'esforco_max', 'flechas',
+     'flecha_imediata_max', 'flecha_diferida_max', 'flecha_total_max', 'erro'] (ou ['all'])."""
+    from eberick_agent.core.element_query import get_element_info
+    return get_element_info(
+        drv=None if crq_files else _drv(),
+        name=name,
+        regex=regex,
+        floors=floors,
+        sublevel=sublevel,
+        include_sublevels=include_sublevels,
+        elem_types=types,
+        fields=fields,
+        project_dir=project_dir,
+        crq_files=crq_files,
+    )
 
 
 @mcp.tool()
