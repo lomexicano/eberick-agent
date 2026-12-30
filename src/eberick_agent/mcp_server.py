@@ -840,6 +840,59 @@ def eberick_optimize_set_rebar(
 
 
 @mcp.tool()
+def eberick_optimize_evaluate(
+    elem_type: str,
+    name: str,
+    floor: Optional[str] = None,
+    pavimento_pilar: Optional[str] = None,
+    materiais: str = "Aço e concreto",
+    incluir_execucao: bool = True,
+    otimizar_altura: bool = True,
+    passo_altura_cm: float = 5.0,
+    acrescimos_altura: int = 2,
+    reducoes_altura: int = 2,
+    otimizar_largura: bool = False,
+    passo_largura_cm: float = 1.0,
+    acrescimos_largura: int = 2,
+    reducoes_largura: int = 1,
+    project_dir: Optional[str] = None,
+    apply_best: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Aciona o avaliador nativo de custos do Eberick ('Avaliar seções de pilar/viga - Alt+J',
+    usando guia 'Otimização seção' em pilares ou 'Otimização Alt+B' em vigas), configura
+    materiais, altura/largura, múltiplos e tentativas, e parseia o relatório HTML de custos
+    retornando todas as seções testadas + a seção de menor custo (em negrito no Eberick).
+    Dry-run por padrão sem apply=True."""
+    from eberick_agent.core.optimizer import (
+        evaluate_sections_native,
+        render_evaluation_report_md,
+    )
+    res = evaluate_sections_native(
+        _drv(),
+        elem_type=elem_type,
+        elem_name=name,
+        floor_name=floor,
+        pavimento_pilar=pavimento_pilar,
+        materiais=materiais,
+        incluir_execucao=incluir_execucao,
+        otimizar_altura=otimizar_altura,
+        passo_altura_cm=passo_altura_cm,
+        acrescimos_altura=acrescimos_altura,
+        reducoes_altura=reducoes_altura,
+        otimizar_largura=otimizar_largura,
+        passo_largura_cm=passo_largura_cm,
+        acrescimos_largura=acrescimos_largura,
+        reducoes_largura=reducoes_largura,
+        project_dir=project_dir,
+        apply_best=apply_best,
+        apply=apply,
+    )
+    res["markdown_report"] = render_evaluation_report_md(res)
+    return res
+
+
+@mcp.tool()
 def eberick_optimize_native(
     target: str = "pilares",
     mode: str = "secao",

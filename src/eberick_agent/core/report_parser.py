@@ -465,6 +465,115 @@ def parse_cargas_fundacao_html(html_path: str) -> List[Dict[str, Any]]:
     return rows_out
 
 
+def parse_otimizacao_html(html_path: str) -> Dict[str, Any]:
+    """
+    Faz parse completo do relatório HTML de custo gerado por:
+      - `Avaliar seções de viga (Alt+J)`  (ex.: `Baldrame_otimizacao_viga_V1.html`)
+      - `Avaliar seções de pilar (Alt+J)` (ex.: `*_otimizacao_pilar_P14.html`)
+
+    Preserva a marcação `<B>` (negrito) que o Eberick coloca na linha da seção de MENOR CUSTO!
+    """
+    abs_p = os.path.abspath(html_path)
+    if not os.path.exists(abs_p):
+        raise FileNotFoundError(f"Arquivo de otimização HTML não encontrado: {abs_p}")
+
+    content = _read_eberick_html(abs_p)
+    m_title = re.search(r"<TITLE>(.*?)</TITLE>", content, re.S | re.I)
+    titulo = html.unescape(re.sub(r"\s+", " ", m_title.group(1))).replace("\xa0", " ").strip() if m_title else os.path.basename(abs_p)
+
+    # Split by sub-tables (pillars have 1 table per floor/lance preceded by a <P ...> heading!)
+    avaliacoes: List[Dict[str, Any]] = []
+    por_pavimento: List[Dict[str, Any]] = []
+    melhor: Optional[Dict[str, Any]] = None
+
+    # Walk sequentially over <P> headings and <TABLE> blocks
+    tokens = re.findall(r"(<P\b[^>]*>.*?</P>|<TABLE\b[^>]*>.*?</TABLE>)", content, re.S | re.I)
+    cur_sub = None
+    for tok in tokens:
+        if tok.upper().startswith("<P"):
+            ptxt = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", tok))).replace("\xa0", " ").strip()
+            if ptxt and ptxt != titulo and len(ptxt) < 80:
+                cur_sub = ptxt
+            continue
+
+        tbl_rows: List[Dict[str, Any]] = []
+        tbl_best: Optional[Dict[str, Any]] = None
+        for tr_html in re.findall(r"<TR[^>]*>.*?</TR>", tok, re.S | re.I):
+            tds = re.findall(r"<TD[^>]*>.*?</TD>", tr_html, re.S | re.I)
+            if len(tds) < 4:
+                continue
+            cells = []
+            bolds = []
+            for td in tds:
+                txt = html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", td))).replace("\xa0", " ").strip()
+                cells.append(txt)
+                bolds.append(bool(re.search(r"<B\b", td, re.I)))
+
+            sec_str = cells[0]
+            if not re.search(r"\d+\s*x\s*\d+", sec_str, re.I):
+                continue
+
+            is_best = all(bolds) or (bolds[0] and bolds[-1])
+            m_dim = re.search(r"([\d.,]+)\s*x\s*([\d.,]+)", sec_str, re.I)
+            b_val = _to_float(m_dim.group(1)) if m_dim else None
+            h_val = _to_float(m_dim.group(2)) if m_dim else None
+
+            entry: Dict[str, Any] = {
+                "pavimento": cur_sub,
+                "secao": sec_str,
+                "b_ou_bw_cm": b_val,
+                "h_cm": h_val,
+                "melhor_custo": is_best,
+            }
+            if len(cells) >= 8:
+                entry.update({
+                    "aco_material_brl": _to_float(cells[1]),
+                    "aco_execucao_brl": _to_float(cells[2]),
+                    "concreto_material_brl": _to_float(cells[3]),
+                    "concreto_execucao_brl": _to_float(cells[4]),
+                    "forma_material_brl": _to_float(cells[5]),
+                    "forma_execucao_brl": _to_float(cells[6]),
+                    "custo_total_brl": _to_float(cells[7]),
+                    "situacao": cells[7] if _to_float(cells[7]) is None else "OK",
+                })
+            else:
+                entry["colunas"] = cells[1:]
+                entry["custo_total_brl"] = _to_float(cells[-1])
+                entry["situacao"] = cells[-1] if _to_float(cells[-1]) is None else "OK"
+
+            tbl_rows.append(entry)
+            avaliacoes.append(entry)
+            if is_best and tbl_best is None:
+                tbl_best = entry
+            if is_best and melhor is None:
+                melhor = entry
+
+        if tbl_rows:
+            if tbl_best is None:
+                valid = [a for a in tbl_rows if a.get("custo_total_brl") is not None]
+                if valid:
+                    tbl_best = min(valid, key=lambda x: x["custo_total_brl"])
+            por_pavimento.append({
+                "pavimento": cur_sub or "Geral",
+                "melhor_secao": tbl_best,
+                "avaliacoes": tbl_rows,
+            })
+
+    if melhor is None:
+        valid = [a for a in avaliacoes if a.get("custo_total_brl") is not None]
+        if valid:
+            melhor = min(valid, key=lambda x: x["custo_total_brl"])
+
+    return {
+        "file": abs_p,
+        "titulo": titulo,
+        "total_avaliadas": len(avaliacoes),
+        "melhor_secao": melhor,
+        "por_pavimento": por_pavimento,
+        "avaliacoes": avaliacoes,
+    }
+
+
 def find_project_docs_dir(project_dir_or_prj: str) -> Optional[str]:
     """Resolve a pasta de relatórios HTML do Eberick:
       - Projetos de Edificação: `<pasta>/Arquivos do projeto/Documentos/Eberick`

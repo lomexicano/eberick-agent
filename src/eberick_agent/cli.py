@@ -1029,6 +1029,54 @@ def cmd_optimize_native(args):
     _out(res, True if args.json else False)
 
 
+def cmd_optimize_evaluate(args):
+    from eberick_agent.core.optimizer import (
+        evaluate_sections_native,
+        render_evaluation_report_md,
+    )
+    drv = _connect(quiet=True)
+    res = evaluate_sections_native(
+        drv,
+        elem_type=args.elem_type,
+        elem_name=args.name,
+        floor_name=args.floor,
+        pavimento_pilar=args.pavimento_pilar,
+        materiais=args.materiais,
+        incluir_execucao=(not args.sem_execucao),
+        otimizar_altura=(not args.sem_altura),
+        passo_altura_cm=args.passo_altura,
+        acrescimos_altura=args.acrescimos_altura,
+        reducoes_altura=args.reducoes_altura,
+        otimizar_largura=args.otimizar_largura,
+        passo_largura_cm=args.passo_largura,
+        acrescimos_largura=args.acrescimos_largura,
+        reducoes_largura=args.reducoes_largura,
+        project_dir=args.project_dir,
+        apply_best=args.apply_best,
+        apply=args.apply,
+    )
+    md_text = render_evaluation_report_md(res)
+    if args.out_md:
+        mp = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp) or ".", exist_ok=True)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        res["saved_md"] = mp
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=2)
+        res["saved_json"] = jp
+    if args.json:
+        _out(res, True)
+    else:
+        if res.get("resultado_custos"):
+            print(md_text)
+        else:
+            _out(res, False)
+
+
 def cmd_optimize_run(args):
     from eberick_agent.core.optimizer import run_optimization_cycle
     drv = _connect(quiet=True)
@@ -1779,6 +1827,31 @@ def build_parser():
     p_on.add_argument("--name", help="Nome do elemento (quando --scope single)")
     p_on.add_argument("--apply", action="store_true", help="Executar e aplicar a otimização no Eberick (sem --apply faz dry-run)")
     p_on.set_defaults(func=cmd_optimize_native)
+
+    p_oev = sp_opt.add_parser(
+        "evaluate",
+        help="Aciona 'Avaliar seções (Alt+J)' nativo (Pilares->Otimização seção ou Vigas->Otimização Alt+B), configura variações e lê a tabela HTML de custos + seção vencedora em negrito",
+    )
+    p_oev.add_argument("elem_type", choices=["pilar", "viga"], help="Tipo do elemento: pilar ou viga")
+    p_oev.add_argument("name", help="Nome do elemento (ex.: P14, V6)")
+    p_oev.add_argument("--floor", help="Pavimento da viga (obrigatório quando elem_type=viga)")
+    p_oev.add_argument("--pavimento-pilar", help="Pavimento/lance específico no ListBox de 'Avaliar seções do pilar' (opcional)")
+    p_oev.add_argument("--materiais", default="Aço e concreto", help="Materiais considerados: 'Aço e concreto' | 'Aço, concreto e forma' | 'Aço'")
+    p_oev.add_argument("--sem-execucao", action="store_true", help="Desmarcar 'Incluir custo de execução'")
+    p_oev.add_argument("--sem-altura", action="store_true", help="Desmarcar 'Otimizar altura'")
+    p_oev.add_argument("--passo-altura", type=float, default=5.0, help="Altura: variação múltipla de X cm (padrão: 5.0)")
+    p_oev.add_argument("--acrescimos-altura", type=int, default=2, help="Altura: nº de tentativas de acréscimo (padrão: 2)")
+    p_oev.add_argument("--reducoes-altura", type=int, default=2, help="Altura: nº de tentativas de redução (padrão: 2)")
+    p_oev.add_argument("--otimizar-largura", action="store_true", help="Marcar 'Otimizar largura'")
+    p_oev.add_argument("--passo-largura", type=float, default=1.0, help="Largura: variação múltipla de X cm (padrão: 1.0)")
+    p_oev.add_argument("--acrescimos-largura", type=int, default=2, help="Largura: nº de tentativas de acréscimo (padrão: 2)")
+    p_oev.add_argument("--reducoes-largura", type=int, default=1, help="Largura: nº de tentativas de redução (padrão: 1)")
+    p_oev.add_argument("--project-dir", help="Pasta do projeto ou .prj para localizar e parsear o HTML de custos gerado")
+    p_oev.add_argument("--apply-best", action="store_true", help="Após gerar o relatório, aplicar automaticamente a seção de menor custo (requer --apply)")
+    p_oev.add_argument("--out-md", help="Salvar tabela de custos em Markdown")
+    p_oev.add_argument("--out-json", help="Salvar resultado completo em JSON")
+    p_oev.add_argument("--apply", action="store_true", help="Confirmar OK no diálogo e calcular custos (sem --apply faz dry-run)")
+    p_oev.set_defaults(func=cmd_optimize_evaluate)
 
     p_or = sp_opt.add_parser("run", help="Executa 1 iteração completa do ciclo interativo (Diagnóstico -> Aplicação seletiva -> Processar -> Antes vs Depois)")
     p_or.add_argument("--project-dir", help="Pasta do projeto ou .prj")

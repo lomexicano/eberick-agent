@@ -57,6 +57,7 @@ from eberick_agent.core.element_query import list_floors_detailed, search_elemen
 from eberick_agent.core.report_parser import (
     find_project_docs_dir,
     parse_diagnostico_html,
+    parse_otimizacao_html,
 )
 
 
@@ -538,7 +539,353 @@ def set_element_rebar(
 
 
 # ==============================================================================
-# 3. ACIONADOR DOS OTIMIZADORES NATIVOS DO EBERICK
+# 3. AVALIAÇÃO NATIVA DE SEÇÕES (Alt+J) & OTIMIZADORES NATIVOS DO EBERICK
+# ==============================================================================
+
+def _find_newest_optimization_html(
+    t_start: float,
+    elem_name: str,
+    project_dir: Optional[str] = None,
+) -> Optional[str]:
+    """Localiza o relatório HTML recém-gerado por 'Avaliar seções (Alt+J)' (em Memória ou Documentos\\Eberick)."""
+    search_dirs: List[str] = []
+    if project_dir:
+        dd = find_project_docs_dir(project_dir)
+        if dd:
+            search_dirs.append(dd)
+        p_abs = os.path.abspath(project_dir)
+        base_d = os.path.dirname(p_abs) if os.path.isfile(p_abs) else p_abs
+        for sub in ("Memória", "Memoria", os.path.join("Arquivos do projeto", "Documentos", "Eberick")):
+            cand = os.path.join(base_d, sub)
+            if os.path.isdir(cand) and cand not in search_dirs:
+                search_dirs.append(cand)
+    # Also scan common temp/Documents fallbacks if project_dir was omitted
+    for fb in (
+        os.environ.get("TEMP", ""),
+        os.path.expanduser("~\\Documents"),
+    ):
+        if fb and os.path.isdir(fb) and fb not in search_dirs:
+            search_dirs.append(fb)
+
+    el_low = elem_name.strip().lower()
+    best_path = None
+    best_mtime = 0.0
+    for d in search_dirs:
+        try:
+            for fn in os.listdir(d):
+                fl = fn.lower()
+                if not fl.endswith(".html"):
+                    continue
+                if "otimiz" in fl or "avaliac" in fl or el_low in fl:
+                    fp = os.path.join(d, fn)
+                    mt = os.path.getmtime(fp)
+                    if mt >= t_start - 5.0 and mt > best_mtime:
+                        best_mtime = mt
+                        best_path = fp
+        except Exception:
+            pass
+    return best_path
+
+
+def evaluate_sections_native(
+    drv: EberickDriver,
+    elem_type: str,
+    elem_name: str,
+    floor_name: Optional[str] = None,
+    pavimento_pilar: Optional[str] = None,
+    materiais: str = "Aço e concreto",
+    incluir_execucao: bool = True,
+    otimizar_altura: bool = True,
+    passo_altura_cm: float = 5.0,
+    acrescimos_altura: int = 2,
+    reducoes_altura: int = 2,
+    otimizar_largura: bool = False,
+    passo_largura_cm: float = 1.0,
+    acrescimos_largura: int = 2,
+    reducoes_largura: int = 1,
+    project_dir: Optional[str] = None,
+    apply_best: bool = False,
+    apply: bool = False,
+    timeout: float = 90.0,
+) -> Dict[str, Any]:
+    """
+    Executa o fluxo REAL de avaliação de seções por custo nativo do Eberick (`Alt+J`):
+      - **Pilares (`elem_type='pilar'`)**:
+          `Pilares em prumada` -> guia `Otimização seção` -> seleciona `elem_name` ->
+          clica `Avaliar seções de pilar (Alt+J)` (`id=1580`) -> configura o diálogo
+          (`Pavimento` id=201, `Materiais` id=104, `Execução` id=101, Altura 102/105/106/107,
+          Largura 103/108/109/110) -> OK -> lê o relatório HTML de custos e destaca a
+          seção de menor custo (em negrito `<B>`).
+      - **Vigas (`elem_type='viga'`, requer `floor_name`)**:
+          `Vigas-<floor_name>` -> seleciona `elem_name` -> ativa `Otimização (Alt+B)` (`id=10418`) ->
+          clica `Avaliar seções de viga (Alt+J)` (`id=1883`) -> configura o diálogo
+          (`104/101/102/105/106/107/103/108/109/110`) -> OK -> lê o relatório HTML de custos
+          com a seção de menor custo (em negrito `<B>`) -> restaura `Trechos (Alt+S)`.
+
+    Dry-run por padrão (`apply=False`): abre e configura o diálogo, lê de volta os valores e
+    fecha com `Cancelar`. Com `apply=True`, confirma `OK` e retorna a tabela completa de custos.
+    Com `apply_best=True` (junto com `apply=True`), aplica automaticamente a seção vencedora!
+    """
+    check_abort()
+    et = elem_type.strip().lower()
+    if et not in ("pilar", "pilares", "viga", "vigas"):
+        raise ValueError(f"elem_type inválido: '{elem_type}'. Use 'pilar' ou 'viga'.")
+
+    is_pilar = et in ("pilar", "pilares")
+    vw = None
+
+    if is_pilar:
+        _open_tree_element_window(drv, None, "Pilares em prumada", "Pilares do projeto")
+        pw = _find_visible_child_by_class(drv.main_hwnd, "PilarWindow")
+        if not pw:
+            raise RuntimeError("Janela 'PilarWindow' não encontrada.")
+        grid_l = drv._find_visible_ctrl(pw, 10102)
+        nt = drv._find_visible_ctrl(pw, 1100)
+        glr, ntr = win32gui.GetWindowRect(grid_l), win32gui.GetWindowRect(nt)
+        nty = (ntr[1] + ntr[3]) // 2
+
+        # Select target pillar cleanly (with scroll >13 support!)
+        found = False
+        for _, pname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1547, max_items=150):
+            if pname.strip().upper() == elem_name.strip().upper():
+                found = True
+                break
+        if not found:
+            raise ValueError(f"Pilar '{elem_name}' não encontrado em 'Pilares do projeto'.")
+
+        # Switch to 'Otimização seção' tab (ntr[0] + 390)
+        _dismiss_popups()
+        mouse.click(coords=(ntr[0] + 390, nty))
+        safe_sleep(0.3)
+
+        before = {h for h, _, _ in drv.list_dialogs()}
+        btn_eval = drv._find_visible_ctrl(pw, 1580)
+        if btn_eval and win32gui.IsWindowEnabled(btn_eval):
+            br = win32gui.GetWindowRect(btn_eval)
+            mouse.click(coords=((br[0] + br[2]) // 2, (br[1] + br[3]) // 2))
+        else:
+            send_keys("%j", pause=0.05)
+        safe_sleep(0.65)
+    else:
+        if not floor_name:
+            raise ValueError("`floor_name` é obrigatório para avaliar seções de viga.")
+        _open_tree_element_window(drv, floor_name, "Vigas", f"Vigas-{floor_name}")
+        vw = _find_visible_child_by_class(drv.main_hwnd, "VigaWindow")
+        if not vw:
+            raise RuntimeError(f"Janela 'VigaWindow' não encontrada para '{floor_name}'.")
+
+        # Select target beam while in Trechos (Alt+S) mode (supports >13 rows cleanly!)
+        _ensure_viga_trechos_mode(drv, vw)
+        grid_l = drv._find_visible_ctrl(vw, 997)
+        glr = win32gui.GetWindowRect(grid_l)
+        found = False
+        for _, bname, _ in _iter_grid_rows(grid_l, glr[0] + 100, edit_id=1796, max_items=150):
+            if bname.strip().upper() == elem_name.strip().upper():
+                found = True
+                break
+        if not found:
+            raise ValueError(f"Viga '{elem_name}' não encontrada em 'Vigas-{floor_name}'.")
+
+        # Switch to 'Otimização (Alt+B)' view mode (Button id=10418)
+        _dismiss_popups()
+        btn_opt_mode = drv._find_visible_ctrl(vw, 10418)
+        if btn_opt_mode:
+            br = win32gui.GetWindowRect(btn_opt_mode)
+            mouse.click(coords=((br[0] + br[2]) // 2, (br[1] + br[3]) // 2))
+        else:
+            send_keys("%b", pause=0.05)
+        safe_sleep(0.45)
+
+        before = {h for h, _, _ in drv.list_dialogs()}
+        btn_eval = drv._find_visible_ctrl(vw, 1883)
+        if btn_eval and win32gui.IsWindowEnabled(btn_eval):
+            br = win32gui.GetWindowRect(btn_eval)
+            mouse.click(coords=((br[0] + br[2]) // 2, (br[1] + br[3]) // 2))
+        else:
+            send_keys("%j", pause=0.05)
+        safe_sleep(0.65)
+
+    dlgs = [(h, t, c) for h, t, c in drv.list_dialogs() if h not in before]
+    if not dlgs:
+        if vw is not None:
+            _ensure_viga_trechos_mode(drv, vw)
+        raise RuntimeError(f"Diálogo 'Avaliar seções (Alt+J)' não abriu para '{elem_name}'.")
+    dh, dlg_title, _ = dlgs[0]
+
+    # Configure modal dialog controls (IDs 201, 104, 101, 102/105/106/107, 103/108/109/110)
+    applied_cfg: Dict[str, Any] = {"dialog_title": dlg_title}
+    try:
+        if is_pilar and pavimento_pilar:
+            lb_h = drv._find_visible_ctrl(dh, 201)
+            if lb_h:
+                # Select matching floor in ListBox id=201 via LB_GETCOUNT/LB_GETTEXT/LB_SETCURSEL
+                cnt = win32gui.SendMessage(lb_h, 0x018B, 0, 0)  # LB_GETCOUNT
+                want_fl = pavimento_pilar.strip().lower()
+                for idx in range(cnt):
+                    buf = win32gui.PyMakeBuffer(256)
+                    ln = win32gui.SendMessage(lb_h, 0x0189, idx, buf)  # LB_GETTEXT
+                    txt = bytes(buf[: ln * 2]).decode("utf-16-le", errors="ignore").strip("\x00 ")
+                    if txt.lower() == want_fl or want_fl in txt.lower():
+                        win32gui.SendMessage(lb_h, 0x0186, idx, 0)  # LB_SETCURSEL
+                        applied_cfg["pavimento_pilar"] = txt
+                        break
+
+        if materiais:
+            applied_cfg["materiais"] = drv.select_combo_item(dh, 104, materiais)
+        applied_cfg["incluir_execucao"] = drv.set_checkbox(dh, 101, bool(incluir_execucao))
+
+        applied_cfg["otimizar_altura"] = drv.set_checkbox(dh, 102, bool(otimizar_altura))
+        safe_sleep(0.12)
+        if otimizar_altura:
+            drv.set_edit_value(dh, 105, f"{float(passo_altura_cm):.2f}")
+            drv.set_edit_value(dh, 106, str(int(acrescimos_altura)))
+            drv.set_edit_value(dh, 107, str(int(reducoes_altura)))
+            applied_cfg["altura"] = {
+                "passo_cm": float(passo_altura_cm),
+                "acrescimos": int(acrescimos_altura),
+                "reducoes": int(reducoes_altura),
+            }
+
+        applied_cfg["otimizar_largura"] = drv.set_checkbox(dh, 103, bool(otimizar_largura))
+        safe_sleep(0.12)
+        if otimizar_largura:
+            drv.set_edit_value(dh, 108, f"{float(passo_largura_cm):.2f}")
+            drv.set_edit_value(dh, 109, str(int(acrescimos_largura)))
+            drv.set_edit_value(dh, 110, str(int(reducoes_largura)))
+            applied_cfg["largura"] = {
+                "passo_cm": float(passo_largura_cm),
+                "acrescimos": int(acrescimos_largura),
+                "reducoes": int(reducoes_largura),
+            }
+
+        if not apply:
+            drv.close_dialog(dh)
+            if vw is not None:
+                _ensure_viga_trechos_mode(drv, vw)
+            return {
+                "action": "evaluate_sections_native",
+                "mode": "dry-run",
+                "tipo": "pilar" if is_pilar else "viga",
+                "pavimento": pavimento_pilar if is_pilar else floor_name,
+                "elemento": elem_name,
+                "configuracao": applied_cfg,
+                "applied": False,
+                "note": "Dry-run: diálogo 'Avaliar seções (Alt+J)' configurado e fechado com Cancelar. Passe --apply para rodar a avaliação de custos.",
+            }
+
+        # Confirm OK (id=1) and wait for calculation + HTML cost report!
+        t_start = time.time()
+        drv.click_button(dh, 1)
+        safe_sleep(1.0)
+
+        end = time.time() + timeout
+        while time.time() < end:
+            check_abort()
+            cur_dlgs = drv.list_dialogs()
+            if not cur_dlgs:
+                break
+            # Dismiss any informational popups that aren't progress bars
+            still_prog = False
+            for ch_h, ch_t, _ in cur_dlgs:
+                tl = (ch_t or "").lower()
+                if any(k in tl for k in ("cálculo", "calculo", "avaliando", "otimiz", "process")):
+                    still_prog = True
+                elif ch_h != dh:
+                    # Unexpected info popup -> accept OK
+                    ok_p = drv._find_visible_ctrl(ch_h, 1) or drv._find_visible_ctrl(ch_h, 6)
+                    if ok_p:
+                        drv.click_button(ch_h, win32gui.GetDlgCtrlID(ok_p))
+            if not still_prog and not any(h == dh for h, _, _ in cur_dlgs):
+                break
+            safe_sleep(0.45)
+
+        safe_sleep(1.2)
+    except Exception:
+        if win32gui.IsWindow(dh) and win32gui.IsWindowVisible(dh):
+            drv.close_dialog(dh)
+        if vw is not None:
+            _ensure_viga_trechos_mode(drv, vw)
+        raise
+
+    # Restore VigaWindow to Trechos (Alt+S) cleanly
+    if vw is not None:
+        try:
+            _open_tree_element_window(drv, floor_name, "Vigas", f"Vigas-{floor_name}")
+            vw2 = _find_visible_child_by_class(drv.main_hwnd, "VigaWindow")
+            if vw2:
+                _ensure_viga_trechos_mode(drv, vw2)
+        except Exception:
+            pass
+
+    # Locate & parse the newly generated cost comparison HTML report!
+    html_file = _find_newest_optimization_html(t_start, elem_name, project_dir=project_dir)
+    report = parse_otimizacao_html(html_file) if html_file else None
+
+    applied_best_res = None
+    if apply_best and report and report.get("melhor_secao"):
+        best = report["melhor_secao"]
+        b_new, h_new = best.get("b_ou_bw_cm"), best.get("h_cm")
+        if b_new and h_new:
+            if is_pilar:
+                applied_best_res = edit_pillar_section(
+                    drv, elem_name, b_cm=min(b_new, h_new), h_cm=max(b_new, h_new), apply=True
+                )
+            else:
+                applied_best_res = edit_beam_section(
+                    drv, floor_name, elem_name, bw_cm=b_new, h_cm=h_new, apply=True
+                )
+
+    return {
+        "action": "evaluate_sections_native",
+        "mode": "applied",
+        "tipo": "pilar" if is_pilar else "viga",
+        "pavimento": pavimento_pilar if is_pilar else floor_name,
+        "elemento": elem_name,
+        "configuracao": applied_cfg,
+        "applied": True,
+        "html_relatorio": html_file,
+        "resultado_custos": report,
+        "secao_vencedora_aplicada": applied_best_res,
+    }
+
+
+def render_evaluation_report_md(eval_res: Dict[str, Any]) -> str:
+    """Renderiza em Markdown a tabela de custos do `Avaliar seções (Alt+J)` destacando cada vencedor em negrito."""
+    rep = eval_res.get("resultado_custos")
+    if not rep:
+        return f"Avaliação concluída para `{eval_res.get('elemento')}` (dry-run ou relatório HTML não localizado; informe `--project-dir`).\n"
+
+    def _fmt(v):
+        return "-" if v is None else f"{v:.2f}" if isinstance(v, float) else str(v)
+
+    md = [f"# {rep.get('titulo', 'Avaliação de Seções')} — {eval_res.get('elemento')}\n"]
+    groups = rep.get("por_pavimento") or [{"pavimento": "Geral", "melhor_secao": rep.get("melhor_secao"), "avaliacoes": rep.get("avaliacoes") or []}]
+
+    for grp in groups:
+        if len(groups) > 1:
+            md.append(f"\n## {grp['pavimento']}")
+        best = grp.get("melhor_secao")
+        if best:
+            md.append(
+                f"- **Seção de menor custo (negrito no Eberick):** **`{best['secao']} cm`** — **R$ {_fmt(best.get('custo_total_brl'))}**\n"
+            )
+        md.append("| Seção (cm) | Aço Mat. | Aço Exec. | Conc. Mat. | Conc. Exec. | Forma Mat. | Forma Exec. | Total (R$) | Melhor |")
+        md.append("| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |")
+        for a in grp.get("avaliacoes") or []:
+            sec = f"**{a['secao']}**" if a["melhor_custo"] else a["secao"]
+            tot_raw = _fmt(a.get("custo_total_brl")) if a.get("custo_total_brl") is not None else (a.get("situacao") or "-")
+            tot = f"**{tot_raw}**" if a["melhor_custo"] else tot_raw
+            mark = "★" if a["melhor_custo"] else ""
+            md.append(
+                f"| {sec} | {_fmt(a.get('aco_material_brl'))} | {_fmt(a.get('aco_execucao_brl'))} | "
+                f"{_fmt(a.get('concreto_material_brl'))} | {_fmt(a.get('concreto_execucao_brl'))} | "
+                f"{_fmt(a.get('forma_material_brl'))} | {_fmt(a.get('forma_execucao_brl'))} | {tot} | {mark} |"
+            )
+    return "\n".join(md) + "\n"
+
+
+# ==============================================================================
+# 3B. ACIONADOR DE UNIFORMIZAÇÃO / OTIMIZAÇÃO EM LOTE DO EBERICK
 # ==============================================================================
 
 def run_native_optimizer(
