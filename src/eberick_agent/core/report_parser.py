@@ -52,6 +52,8 @@ class _HTMLTableExtractor(HTMLParser):
             self._in_cell = True
             self._cell_buf = []
         elif t in ("br", "p", "div", "h1", "h2", "h3", "h4", "li"):
+            if self._in_cell and self._cell_buf:
+                self._cell_buf.append(" ")
             self._flush_line()
 
     def handle_endtag(self, tag):

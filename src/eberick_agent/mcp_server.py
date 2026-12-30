@@ -765,6 +765,132 @@ def eberick_analyze_deflections(
 
 
 @mcp.tool()
+def eberick_optimize_plan(
+    project_dir: Optional[str] = None,
+    floors: Optional[List[str]] = None,
+    max_pillar_taxa_pct: float = 2.5,
+    round_h_cm: float = 5.0,
+    include_rebar_tuning: bool = True,
+) -> Dict[str, Any]:
+    """[Somente leitura] Diagnostica erros ELU, flechas ELS-DEF e taxas de armadura/esbeltez de
+    pilares e gera um plano interativo priorizado (P1 ELU, P2 ELS, P3 Taxa/Esbeltez, P4 Bitolas)."""
+    from eberick_agent.core.optimizer import diagnose_and_plan, render_optimization_plan_md
+    plan = diagnose_and_plan(
+        _drv(),
+        project_dir=project_dir,
+        floors=floors,
+        max_pillar_taxa_pct=max_pillar_taxa_pct,
+        round_h_cm=round_h_cm,
+        include_rebar_tuning=include_rebar_tuning,
+    )
+    plan["markdown_plan"] = render_optimization_plan_md(plan)
+    return plan
+
+
+@mcp.tool()
+def eberick_optimize_edit_section(
+    elem_type: str,
+    name: str,
+    floor: Optional[str] = None,
+    bw_or_b_cm: Optional[float] = None,
+    h_cm: Optional[float] = None,
+    spans_or_lances: Optional[List[Any]] = None,
+    recalculate: bool = True,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Edita seção de viga (`bw × h` na guia Seção) ou pilar (`b × h` na guia Seção de Pilares em
+    prumada, garantindo b <= h contra Erro L24). Dry-run por padrão; passe apply=True para alterar."""
+    from eberick_agent.core.optimizer import edit_beam_section, edit_pillar_section
+    et = elem_type.strip().lower()
+    if et in ("viga", "vigas"):
+        if not floor:
+            raise ValueError("`floor` é obrigatório para viga.")
+        spans = [int(x) for x in spans_or_lances] if spans_or_lances else None
+        return edit_beam_section(_drv(), floor, name, bw_cm=bw_or_b_cm, h_cm=h_cm, span_indices=spans, recalculate=recalculate, apply=apply)
+    if et in ("pilar", "pilares"):
+        lances = [str(x) for x in spans_or_lances] if spans_or_lances else None
+        return edit_pillar_section(_drv(), name, b_cm=bw_or_b_cm, h_cm=h_cm, lances=lances, recalculate=recalculate, apply=apply)
+    raise ValueError("elem_type deve ser 'viga' ou 'pilar'.")
+
+
+@mcp.tool()
+def eberick_optimize_set_rebar(
+    elem_type: str,
+    name: str,
+    new_value: str,
+    floor: Optional[str] = None,
+    target: str = "positiva",
+    row_index: int = 0,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Troca a bitola adotada no ComboBox nativo do Eberick (viga: positiva|porta_estribo|negativa|estribo|ramos;
+    pilar: armadura_B|armadura_H|estribo; laje: pos_X|pos_Y|negativa), aceitando SOMENTE bitolas permitidas
+    pelo Eberick. Dry-run por padrão sem apply=True."""
+    from eberick_agent.core.optimizer import set_element_rebar
+    return set_element_rebar(
+        _drv(),
+        elem_type=elem_type,
+        elem_name=name,
+        new_value=new_value,
+        floor_name=floor,
+        target=target,
+        row_index=row_index,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_optimize_native(
+    target: str = "pilares",
+    mode: str = "secao",
+    scope: str = "all",
+    floor: Optional[str] = None,
+    name: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Aciona os otimizadores nativos do Eberick (`pilares`: mode='secao' ou 'uniformizacao';
+    `vigas`: otimização de vigas do pavimento). Dry-run por padrão sem apply=True."""
+    from eberick_agent.core.optimizer import run_native_optimizer
+    return run_native_optimizer(
+        _drv(),
+        target=target,
+        mode=mode,
+        scope=scope,
+        floor_name=floor,
+        elem_name=name,
+        apply_changes=apply,
+    )
+
+
+@mcp.tool()
+def eberick_optimize_run(
+    project_dir: Optional[str] = None,
+    floors: Optional[List[str]] = None,
+    only_ids: Optional[List[str]] = None,
+    max_priority: int = 2,
+    max_pillar_taxa_pct: float = 2.5,
+    round_h_cm: float = 5.0,
+    reprocess_preset: str = "completo",
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Executa 1 iteração completa do ciclo interativo de otimização (Diagnóstico -> Aplicação seletiva
+    de `only_ids` ou `prioridade <= max_priority` -> Reprocessamento -> Comparação Antes vs Depois).
+    Dry-run por padrão sem apply=True."""
+    from eberick_agent.core.optimizer import run_optimization_cycle
+    return run_optimization_cycle(
+        _drv(),
+        project_dir=project_dir,
+        floors=floors,
+        max_priority=max_priority,
+        only_ids=only_ids,
+        max_pillar_taxa_pct=max_pillar_taxa_pct,
+        round_h_cm=round_h_cm,
+        reprocess_preset=reprocess_preset,
+        apply=apply,
+    )
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()

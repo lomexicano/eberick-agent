@@ -934,6 +934,131 @@ def cmd_elements_get(args):
     _out(out, True if args.json else False)
 
 
+def cmd_optimize_plan(args):
+    from eberick_agent.core.optimizer import diagnose_and_plan, render_optimization_plan_md
+    drv = _connect(quiet=True)
+    plan = diagnose_and_plan(
+        drv,
+        project_dir=args.project_dir,
+        floors=args.floor,
+        max_pillar_taxa_pct=args.max_pillar_taxa,
+        round_h_cm=args.round_h,
+        include_rebar_tuning=(not args.no_rebar_tuning),
+    )
+    md_text = render_optimization_plan_md(plan)
+    if args.out_md:
+        mp = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp) or ".", exist_ok=True)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(md_text)
+        plan["saved_md"] = mp
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(plan, f, ensure_ascii=False, indent=2)
+        plan["saved_json"] = jp
+    if args.json:
+        _out(plan, True)
+    else:
+        print(md_text)
+
+
+def cmd_optimize_edit_section(args):
+    from eberick_agent.core.optimizer import edit_beam_section, edit_pillar_section
+    drv = _connect(quiet=True)
+    et = args.elem_type.strip().lower()
+    if et in ("viga", "vigas"):
+        if not args.floor:
+            raise ValueError("--floor é obrigatório para editar seção de viga.")
+        spans = [int(x) for x in _split_csv_list(args.spans)] if args.spans else None
+        res = edit_beam_section(
+            drv,
+            floor_name=args.floor,
+            beam_name=args.name,
+            bw_cm=args.bw if args.bw is not None else args.b,
+            h_cm=args.h,
+            span_indices=spans,
+            recalculate=(not args.no_recalc),
+            apply=args.apply,
+        )
+    elif et in ("pilar", "pilares"):
+        lances = _split_csv_list(args.lances) if args.lances else None
+        res = edit_pillar_section(
+            drv,
+            pillar_name=args.name,
+            b_cm=args.b if args.b is not None else args.bw,
+            h_cm=args.h,
+            lances=lances,
+            recalculate=(not args.no_recalc),
+            apply=args.apply,
+        )
+    else:
+        raise ValueError(f"Tipo inválido '{args.elem_type}'. Use 'viga' ou 'pilar'.")
+    _out(res, True if args.json else False)
+
+
+def cmd_optimize_set_rebar(args):
+    from eberick_agent.core.optimizer import set_element_rebar
+    drv = _connect(quiet=True)
+    res = set_element_rebar(
+        drv,
+        elem_type=args.elem_type,
+        elem_name=args.name,
+        new_value=args.value,
+        floor_name=args.floor,
+        target=args.target,
+        row_index=args.row,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_optimize_native(args):
+    from eberick_agent.core.optimizer import run_native_optimizer
+    drv = _connect(quiet=True)
+    res = run_native_optimizer(
+        drv,
+        target=args.target,
+        mode=args.mode,
+        scope=args.scope,
+        floor_name=args.floor,
+        elem_name=args.name,
+        apply_changes=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_optimize_run(args):
+    from eberick_agent.core.optimizer import run_optimization_cycle
+    drv = _connect(quiet=True)
+    only_ids = _split_csv_list(args.ids) if args.ids else None
+    res = run_optimization_cycle(
+        drv,
+        project_dir=args.project_dir,
+        floors=args.floor,
+        max_priority=args.max_priority,
+        only_ids=only_ids,
+        max_pillar_taxa_pct=args.max_pillar_taxa,
+        round_h_cm=args.round_h,
+        reprocess_preset=args.reprocess_preset,
+        apply=args.apply,
+    )
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=2)
+        res["saved_json"] = jp
+    if args.json:
+        _out(res, True)
+    else:
+        if res.get("markdown_plan"):
+            print(res["markdown_plan"])
+        else:
+            _out(res, False)
+
+
 def cmd_run_cad(args):
     drv = _connect(quiet=True)
     fields = _parse_kv_list(args.set) if args.set else None
@@ -1608,6 +1733,64 @@ def build_parser():
     p_eg.add_argument("--crq", action="append", help="[Offline] Ler geometria/cargas diretamente de .crq sem Eberick aberto")
     p_eg.add_argument("--out-json", help="Salvar resultado em JSON")
     p_eg.set_defaults(func=cmd_elements_get)
+
+    # optimize (Otimização iterativa/interativa de armaduras e seções — dry-run por padrão!)
+    p_opt = sub.add_parser("optimize", help="[Eberick] Otimização interativa de armaduras e seções (diagnóstico, edição de seção, troca segura de bitolas e loop iterativo)")
+    sp_opt = p_opt.add_subparsers(dest="opt_cmd", required=True)
+
+    p_op = sp_opt.add_parser("plan", aliases=["diagnose"], help="[Somente leitura] Diagnostica erros ELU, flechas ELS e taxas de aço e gera plano priorizado de otimização")
+    p_op.add_argument("--project-dir", help="Pasta do projeto ou .prj para ler Diagnostico_estrutura.html (flechas ELS)")
+    p_op.add_argument("--floor", action="append", help="Pavimento(s) alvo (repetível; padrão: todos)")
+    p_op.add_argument("--max-pillar-taxa", type=float, default=2.5, help="Taxa de armadura (%) acima da qual propor aumento de seção de pilar (padrão: 2.5)")
+    p_op.add_argument("--round-h", type=float, default=5.0, help="Passo de arredondamento da altura de vigas em cm (padrão: 5; use 10 p/ múltiplos de 10)")
+    p_op.add_argument("--no-rebar-tuning", action="store_true", help="Não incluir sugestões P4 de descongestionamento de bitolas")
+    p_op.add_argument("--out-md", help="Salvar plano priorizado em Markdown")
+    p_op.add_argument("--out-json", help="Salvar plano em JSON")
+    p_op.set_defaults(func=cmd_optimize_plan)
+
+    p_oes = sp_opt.add_parser("edit-section", help="Edita bw/h de uma viga ou b/h de um pilar (protege b <= h contra Erro L24; dry-run sem --apply)")
+    p_oes.add_argument("elem_type", choices=["viga", "pilar"], help="Tipo do elemento: viga ou pilar")
+    p_oes.add_argument("name", help="Nome do elemento (ex.: V7, P14)")
+    p_oes.add_argument("--floor", help="Pavimento (obrigatório para viga)")
+    p_oes.add_argument("--bw", type=float, help="Nova largura bw da viga em cm")
+    p_oes.add_argument("--b", type=float, help="Nova menor dimensão b do pilar em cm (deve respeitar b <= h)")
+    p_oes.add_argument("--h", type=float, help="Nova altura h da viga ou maior dimensão h do pilar em cm")
+    p_oes.add_argument("--spans", action="append", help="Trechos 1-based da viga (CSV ou repetível; padrão: todos)")
+    p_oes.add_argument("--lances", action="append", help="Lances do pilar (ex.: L2,L1; padrão: toda a prumada)")
+    p_oes.add_argument("--no-recalc", action="store_true", help="Não clicar em Calcular após editar")
+    p_oes.add_argument("--apply", action="store_true", help="Aplicar alteração no Eberick (sem --apply faz dry-run)")
+    p_oes.set_defaults(func=cmd_optimize_edit_section)
+
+    p_osr = sp_opt.add_parser("set-rebar", help="Troca a bitola adotada no ComboBox (aceita SOMENTE bitolas permitidas pelo Eberick; dry-run sem --apply)")
+    p_osr.add_argument("elem_type", choices=["viga", "pilar", "laje"], help="Tipo do elemento")
+    p_osr.add_argument("name", help="Nome do elemento (ex.: V1, P14, L1)")
+    p_osr.add_argument("--value", required=True, help="Nova bitola exata ou trecho (ex.: '3 ø 10.0', '4 ø 12.5', 'ø 6.3 c/20')")
+    p_osr.add_argument("--floor", help="Pavimento (obrigatório para viga/laje)")
+    p_osr.add_argument("--target", default="positiva", help="Alvo: viga (positiva|porta_estribo|negativa|estribo|ramos), pilar (armadura_B|armadura_H|estribo), laje (pos_X|pos_Y|negativa)")
+    p_osr.add_argument("--row", type=int, default=0, help="Índice 0-based do trecho/apoio/lance (padrão: 0)")
+    p_osr.add_argument("--apply", action="store_true", help="Aplicar seleção no Eberick (sem --apply faz dry-run)")
+    p_osr.set_defaults(func=cmd_optimize_set_rebar)
+
+    p_on = sp_opt.add_parser("native", help="Aciona os otimizadores nativos do Eberick (Otimização seção / Uniformização armadura de pilares ou Otimizar vigas)")
+    p_on.add_argument("target", choices=["pilares", "vigas"], help="Alvo: pilares ou vigas")
+    p_on.add_argument("--mode", default="secao", choices=["secao", "uniformizacao"], help="Modo para pilares: secao ou uniformizacao")
+    p_on.add_argument("--scope", default="all", choices=["all", "single"], help="Escopo: all (todos) ou single (elemento específico)")
+    p_on.add_argument("--floor", help="Pavimento (obrigatório para vigas)")
+    p_on.add_argument("--name", help="Nome do elemento (quando --scope single)")
+    p_on.add_argument("--apply", action="store_true", help="Executar e aplicar a otimização no Eberick (sem --apply faz dry-run)")
+    p_on.set_defaults(func=cmd_optimize_native)
+
+    p_or = sp_opt.add_parser("run", help="Executa 1 iteração completa do ciclo interativo (Diagnóstico -> Aplicação seletiva -> Processar -> Antes vs Depois)")
+    p_or.add_argument("--project-dir", help="Pasta do projeto ou .prj")
+    p_or.add_argument("--floor", action="append", help="Pavimento(s) alvo")
+    p_or.add_argument("--ids", action="append", help="IDs específicos do plano a aplicar (ex.: A1,A2,A5)")
+    p_or.add_argument("--max-priority", type=int, default=2, help="Prioridade máxima a aplicar quando --ids não é informado (1=ELU, 2=ELS, 3=Taxa, 4=Bitola; padrão: 2)")
+    p_or.add_argument("--max-pillar-taxa", type=float, default=2.5, help="Limite de taxa de armadura (%) em pilares (padrão: 2.5)")
+    p_or.add_argument("--round-h", type=float, default=5.0, help="Passo de arredondamento da altura de vigas em cm (padrão: 5)")
+    p_or.add_argument("--reprocess-preset", default="completo", choices=["completo", "elu", "els", "portico", "none"], help="Preset de Processar após editar (padrão: completo)")
+    p_or.add_argument("--out-json", help="Salvar relatório da iteração em JSON")
+    p_or.add_argument("--apply", action="store_true", help="Aplicar alterações e reprocessar (sem --apply faz preview dry-run)")
+    p_or.set_defaults(func=cmd_optimize_run)
 
     # cmd (native CAD command)
     p_cmd = sub.add_parser("cmd", help="Executa qualquer comando CAD nativo na barra de comandos")
