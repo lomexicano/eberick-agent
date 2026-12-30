@@ -1499,6 +1499,72 @@ def eberick_cad_line_tool(
 
 
 @mcp.tool()
+def eberick_config_list() -> Dict[str, Any]:
+    """[Offline] Lista todas as 41 janelas de configuração do Eberick com seus aliases curtos (materiais, vento, analise, els...)."""
+    from eberick_agent.core.config_semantic import list_semantic_configs
+    return list_semantic_configs()
+
+
+@mcp.tool()
+def eberick_config_read(
+    target: str,
+    item: Optional[str] = None,
+    tab: Optional[str] = None,
+    all_tabs: bool = False,
+    include_subdialogs: bool = False,
+    subdialog: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Lê qualquer janela de configuração em JSON semântico hierárquico (100% read-only; fecha com Cancelar).
+    Use `target='materiais'` (com `include_subdialogs=True` ou `subdialog='bitolas_vigas'`) para ler
+    concretos, cobrimentos, bitolas longitudinais/transversais, etapas pré-moldadas e fluência;
+    ou qualquer alias (`vento`, `analise`, `acoes`, `els`, `dimensionamento`, `detalhamento`, `incendio`, `sismo`) ou `(Grupo, Item)`.
+    """
+    from eberick_agent.core.config_semantic import read_config_semantic
+    return read_config_semantic(
+        _drv(), target=target, item=item, tab=tab, all_tabs=all_tabs,
+        include_subdialogs=include_subdialogs, subdialog=subdialog,
+    )
+
+
+@mcp.tool()
+def eberick_config_write(
+    target: str,
+    updates: Dict[str, Any],
+    item: Optional[str] = None,
+    tab: Optional[str] = None,
+    subdialog: Optional[str] = None,
+    fix_norm_warnings: bool = False,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Altera configurações via caminhos semânticos pontuados (dry-run por padrão; `apply=True` salva com OK).
+    Exemplos em `target='materiais'`:
+      `{"aplicacao.escopo": "Projeto inteiro", "elementos.vigas.concreto": "C-25",
+        "elementos.vigas.bitolas.longitudinais_mm": [8.0, 10.0, 12.5, 16.0]}`
+    """
+    from eberick_agent.core.config_semantic import write_config_semantic
+    return write_config_semantic(
+        _drv(), target=target, updates=updates, item=item, tab=tab,
+        subdialog=subdialog, fix_norm_warnings=fix_norm_warnings, apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_config_audit(
+    sections: Optional[List[str]] = None,
+    include_subdialogs: bool = True,
+) -> Dict[str, Any]:
+    """
+    Auditoria normativa consolidada (100% read-only): varre as configurações de Projeto
+    (padrão: materiais, analise, acoes, vento, els) e verifica conformidade NBR 6118:2023 / NBR 6123
+    (CAA vs fck mínimo, cobrimento nominal, fissuração wk e bitolas mínimas).
+    """
+    from eberick_agent.core.config_semantic import audit_project_configs
+    return audit_project_configs(_drv(), sections=sections, include_subdialogs=include_subdialogs)
+
+
+@mcp.tool()
 def eberick_dialog_cancel() -> Dict[str, Any]:
     """Fecha diálogos abertos e cancela qualquer comando CAD ativo no Eberick."""
     drv = _drv()

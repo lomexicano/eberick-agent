@@ -1822,6 +1822,84 @@ def cmd_config_set(args):
     }, True if args.json else False)
 
 
+def cmd_config_list(args):
+    from eberick_agent.core.config_semantic import list_semantic_configs
+    res = list_semantic_configs()
+    if args.json:
+        _out(res, True)
+    else:
+        print(f"=== Configurações Mapeadas ({res['total']}) ===")
+        for g, items in res["grupos"].items():
+            print(f"\n[{g}] ({len(items)}):")
+            for it in items:
+                al = f" (alias: {it['alias']})" if it.get("alias") else ""
+                tabs = f" | abas={it['tabs']}" if it.get("tabs") else ""
+                subs = f" | subdiálogos={it['subdialogs_count']}" if it.get("subdialogs_count") else ""
+                print(f"  - {it['item']}{al}{tabs}{subs}")
+
+
+def cmd_config_read(args):
+    from eberick_agent.core.config_semantic import read_config_semantic
+    drv = _connect(quiet=True)
+    res = read_config_semantic(
+        drv,
+        target=args.target,
+        item=args.item,
+        tab=args.tab,
+        all_tabs=args.all_tabs,
+        include_subdialogs=args.include_subdialogs,
+        subdialog=args.subdialog,
+    )
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=2)
+        res["saved_json"] = jp
+    _out(res, True)
+
+
+def cmd_config_write(args):
+    from eberick_agent.core.config_semantic import write_config_semantic
+    drv = _connect(quiet=True)
+    updates = _parse_kv_list(args.set) if args.set else {}
+    res = write_config_semantic(
+        drv,
+        target=args.target,
+        updates=updates,
+        item=args.item,
+        tab=args.tab,
+        subdialog=args.subdialog,
+        fix_norm_warnings=args.fix_norm_warnings,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_config_audit(args):
+    from eberick_agent.core.config_semantic import audit_project_configs, render_config_audit_md
+    drv = _connect(quiet=True)
+    secs = _split_csv_list(args.section) if args.section else None
+    res = audit_project_configs(drv, sections=secs, include_subdialogs=(not args.no_subdialogs))
+    md = render_config_audit_md(res)
+    if args.out_md:
+        mp = os.path.abspath(args.out_md)
+        os.makedirs(os.path.dirname(mp) or ".", exist_ok=True)
+        with open(mp, "w", encoding="utf-8") as f:
+            f.write(md)
+        res["saved_md"] = mp
+    if args.out_json:
+        jp = os.path.abspath(args.out_json)
+        os.makedirs(os.path.dirname(jp) or ".", exist_ok=True)
+        with open(jp, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=2)
+        res["saved_json"] = jp
+    if args.json:
+        _out(res, True)
+    else:
+        print(md)
+
+
 # ------------------------------------------------------------------
 # Offline Schema Lookup Commands (zero Eberick interaction!)
 # ------------------------------------------------------------------
@@ -2821,16 +2899,47 @@ def build_parser():
     sp_dlg.add_parser("cancel", help="Fecha diálogos abertos e cancela o comando CAD ativo").set_defaults(func=cmd_dialog_cancel)
 
     # config
-    p_cfg = sub.add_parser("config", help="Lê ou altera Configurações (Projeto/Desenho/Sistema) e Análise")
+    p_cfg = sub.add_parser("config", help="Lê, altera ou audita Configurações (camada semântica JSON, subdiálogos de Bitolas e conferência NBR 6118)")
     sp_cfg = p_cfg.add_subparsers(dest="cfg_cmd", required=True)
-    p_cg = sp_cfg.add_parser("get", help="Lê valores ao vivo de uma janela de configuração e fecha com Cancelar")
+
+    p_clst = sp_cfg.add_parser("list", help="[Offline] Lista todas as 41 janelas de configuração e seus aliases curtos (materiais, vento, analise, els...)")
+    p_clst.set_defaults(func=cmd_config_list)
+
+    p_crd = sp_cfg.add_parser("read", help="Lê uma janela de configuração em JSON semântico hierárquico (100% read-only; suporta subdiálogos como Bitolas)")
+    p_crd.add_argument("target", help="Alias curto (materiais, analise, acoes, vento, els, dimensionamento, detalhamento, incendio, sismo) OU Grupo (Projeto|Desenho|Sistema)")
+    p_crd.add_argument("item", nargs="?", default=None, help="Nome da janela (obrigatório apenas se target for o Grupo)")
+    p_crd.add_argument("--tab", help="Ler apenas uma aba específica (ex.: Vigas, Lajes, Combinações)")
+    p_crd.add_argument("--all-tabs", action="store_true", help="Ler todas as abas internas da janela")
+    p_crd.add_argument("--include-subdialogs", action="store_true", help="Entrar nos subdiálogos (ex.: Bitolas de todos os elementos, Etapas, Fluência, Barras)")
+    p_crd.add_argument("--subdialog", help="Ler apenas um subdiálogo específico (ex.: bitolas_vigas, fluencia, etapas, barras)")
+    p_crd.add_argument("--out-json", help="Salvar JSON semântico em arquivo")
+    p_crd.set_defaults(func=cmd_config_read)
+
+    p_cwr = sp_cfg.add_parser("write", help="Altera configurações via caminhos semânticos pontuados (ex.: elementos.vigas.concreto=C-25; dry-run sem --apply)")
+    p_cwr.add_argument("target", help="Alias curto (ex.: materiais, vento, analise, els) OU Grupo")
+    p_cwr.add_argument("item", nargs="?", default=None, help="Nome da janela (se target for Grupo)")
+    p_cwr.add_argument("--set", action="append", help="caminho.campo=VALOR (repetível, ex.: --set aplicacao.escopo='Projeto inteiro' --set elementos.vigas.concreto=C-25 --set elementos.vigas.bitolas.longitudinais_mm=8.0,10.0,12.5,16.0)")
+    p_cwr.add_argument("--tab", help="Aba interna opcional")
+    p_cwr.add_argument("--subdialog", help="Subdiálogo opcional (para janelas genéricas)")
+    p_cwr.add_argument("--fix-norm-warnings", action="store_true", help="Em Materiais: acionar 'Detalhes... -> Corrigir' para ajustar avisos normativos automaticamente")
+    p_cwr.add_argument("--apply", action="store_true", help="Salvar com OK (sem --apply faz dry-run e cancela)")
+    p_cwr.set_defaults(func=cmd_config_write)
+
+    p_cau = sp_cfg.add_parser("audit", help="Auditoria normativa completa (100% read-only): lê configurações de Projeto e verifica NBR 6118:2023 / NBR 6123")
+    p_cau.add_argument("--section", action="append", help="Seção(ões) a auditar (CSV ou repetível; padrão: materiais,analise,acoes,vento,els)")
+    p_cau.add_argument("--no-subdialogs", action="store_true", help="Não entrar nos subdiálogos (leitura mais rápida)")
+    p_cau.add_argument("--out-md", help="Salvar relatório Markdown da auditoria")
+    p_cau.add_argument("--out-json", help="Salvar snapshot semântico + achados em JSON")
+    p_cau.set_defaults(func=cmd_config_audit)
+
+    p_cg = sp_cfg.add_parser("get", help="[Avançado] Lê controles Win32 crus de uma janela de configuração e fecha com Cancelar")
     p_cg.add_argument("grupo", help="Projeto | Desenho | Sistema | Analise")
     p_cg.add_argument("item", help="Nome (ou trecho) do item (ex: Vento, Dimensionamento, Análise, Materiais, Processar)")
     p_cg.add_argument("--tab", help="Ler apenas uma aba específica (ex: Vigas, Lajes, Combinações)")
     p_cg.add_argument("--all-tabs", action="store_true", help="Ler todas as abas do diálogo")
     p_cg.set_defaults(func=cmd_config_get)
 
-    p_cs = sp_cfg.add_parser("set", help="Edita campos em uma configuração (dry-run por padrão; use --apply para salvar)")
+    p_cs = sp_cfg.add_parser("set", help="[Avançado] Edita campos por DlgCtrlID ou rótulo cru (dry-run por padrão; use --apply para salvar)")
     p_cs.add_argument("grupo", help="Projeto | Desenho | Sistema | Analise")
     p_cs.add_argument("item", help="Nome do item de configuração")
     p_cs.add_argument("--tab", help="Aba interna (se aplicável)")

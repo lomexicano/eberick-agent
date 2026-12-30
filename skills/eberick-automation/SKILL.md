@@ -52,7 +52,7 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli elements get [nome] [--floor ...] [--sublevel ...] [--fields geometria,barras,bitolas,taxa_armadura,esforco_max,flecha_diferida_max,flecha_total_max,erro]`
   - `eberick-cli analyze process --preset portico|elu|els|completo|errors|report|deflections|elements`
   - `eberick-cli optimize plan|evaluate|edit-section|set-rebar|native|run` (dry-run por padrão; `--apply` para executar)
-  - `eberick-cli config get|set` / `cmd <comando_cad>` / `dialog inspect|fill|cancel`
+  - `eberick-cli config list|read|write|audit|get|set` (JSON semântico hierárquico, `Bitolas...`, auditoria NBR 6118/6123) / `cmd <comando_cad>` / `dialog inspect|fill|cancel`
 
 ## Requisitos e Segurança
 
