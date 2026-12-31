@@ -328,8 +328,17 @@ class EberickDriver:
                 chosen = (nm, ti)
                 break
         if not chosen:
+            # Never mistake 'Vigas-Baldrame', 'Forma-Baldrame' or 'Desenho-Baldrame' for 'Croqui-Baldrame'!
+            has_explicit_prefix = any(
+                needle.startswith(p) for p in ("croqui-", "desenho-", "forma-", "vigas-", "pilares-", "lajes-", "escadas-")
+            )
             for nm, ti in tabs:
-                if needle in nm.lower():
+                nl = nm.lower()
+                if has_explicit_prefix:
+                    if needle in nl:
+                        chosen = (nm, ti)
+                        break
+                elif nl.startswith("croqui-") and needle in nl:
                     chosen = (nm, ti)
                     break
         if chosen:

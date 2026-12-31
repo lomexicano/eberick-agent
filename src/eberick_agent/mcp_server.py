@@ -844,12 +844,14 @@ def eberick_check_beam_supports(
 def eberick_layers_profile(
     profile_name: Optional[str] = None,
     floor: Optional[str] = None,
+    window: str = "croqui",
     sublevel: Optional[str] = None,
     apply: bool = False,
 ) -> Dict[str, Any]:
-    """Lê o perfil de níveis ativo ('Geral', 'Personalizado', 'Croqui', etc.) e lista todos os
-    perfis disponíveis na guia `DESENHO -> Níveis`. Se `profile_name` for informado com `apply=True`,
-    troca para o perfil (ex.: `profile_name='Geral'` encerra qualquer isolamento/ocultação de níveis)."""
+    """Lê o perfil de níveis ativo ('Geral', 'Personalizado', 'Croqui', 'Forma', etc.) e lista todos os
+    perfis disponíveis na guia `DESENHO -> Níveis`. Valida que existe uma janela CAD (Croqui, Desenho ou
+    Forma) ativa antes de operar. Se `floor` for omitido, atua na janela CAD atualmente aberta; se informado,
+    abre `window` ('croqui'|'desenho'|'forma') desse pavimento."""
     from eberick_agent.core.layers import get_layer_profile, set_layer_profile
     if profile_name:
         return set_layer_profile(
@@ -857,9 +859,10 @@ def eberick_layers_profile(
             profile_name=profile_name,
             floor_name=floor,
             sublevel=sublevel,
+            window=window,
             apply=apply,
         )
-    return get_layer_profile(_drv(), floor_name=floor, sublevel=sublevel)
+    return get_layer_profile(_drv(), floor_name=floor, sublevel=sublevel, window=window)
 
 
 @mcp.tool()
@@ -907,6 +910,7 @@ def eberick_layers_hide(
 @mcp.tool()
 def eberick_layers_manage(
     floor: Optional[str] = None,
+    window: str = "croqui",
     sublevel: Optional[str] = None,
     in_use_only: bool = True,
     show: Optional[List[str]] = None,
@@ -917,14 +921,15 @@ def eberick_layers_manage(
     apply: bool = False,
 ) -> Dict[str, Any]:
     """Lista ou edita níveis individuais na janela `DESENHO -> Níveis` (Visível, Ativo, Nível atual).
-    Se show/hide/activate/deactivate/current_layer forem omitidos, apenas lista os níveis (read-only).
-    Para modificar, exige apply=True."""
+    Valida que existe uma janela CAD (Croqui, Desenho ou Forma) ativa. Se `floor` for omitido, atua na
+    janela CAD atualmente aberta; se informado, abre `window` ('croqui'|'desenho'|'forma') desse pavimento."""
     from eberick_agent.core.layers import list_layers, set_layers
     if any([show, hide, activate, deactivate, current_layer]):
         return set_layers(
             _drv(),
             floor_name=floor,
             sublevel=sublevel,
+            window=window,
             show=show,
             hide=hide,
             activate=activate,
@@ -932,7 +937,7 @@ def eberick_layers_manage(
             current_layer=current_layer,
             apply=apply,
         )
-    return list_layers(_drv(), floor_name=floor, sublevel=sublevel, in_use_only=in_use_only)
+    return list_layers(_drv(), floor_name=floor, sublevel=sublevel, window=window, in_use_only=in_use_only)
 
 
 @mcp.tool()

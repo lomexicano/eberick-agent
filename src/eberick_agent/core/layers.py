@@ -37,6 +37,157 @@ PERFIL_COMBO_XY = (880, 86)
 PERFIL_TEXT_RECT = (816, 70, 922, 102)
 
 
+def _find_active_tab_title(drv: EberickDriver) -> Optional[str]:
+    """Retorna o título da aba MDI atualmente selecionada no Eberick (ou None se nenhuma aberta)."""
+    try:
+        for nm, ti in drv.list_croqui_tabs():
+            try:
+                if ti.is_selected():
+                    return nm
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def _has_active_cad_canvas(drv: EberickDriver) -> bool:
+    """Verifica se há um canvas CAD ativo (`TCadPlot` visível + barra `Comando` no rodapé)."""
+    has_plot = False
+
+    def _cb(h, _):
+        nonlocal has_plot
+        if not has_plot and win32gui.IsWindowVisible(h) and win32gui.GetClassName(h) == "TCadPlot":
+            r = win32gui.GetWindowRect(h)
+            if (r[2] - r[0]) > 150 and (r[3] - r[1]) > 150:
+                has_plot = True
+
+    win32gui.EnumChildWindows(drv.main_hwnd, _cb, None)
+    if not has_plot:
+        return False
+    drv._refresh_status_bar()
+    return drv.cmd_edit is not None
+
+
+def _open_floor_cad_window(
+    drv: EberickDriver,
+    floor_name: str,
+    window: str = "croqui",
+    sublevel: Optional[str] = None,
+) -> str:
+    """Abre/ativa `Croqui`, `Desenho` ou `Forma` do pavimento `floor_name` validando que ele existe."""
+    win_kind = (window or "croqui").strip().lower()
+    if win_kind not in ("croqui", "desenho", "forma"):
+        raise ValueError(f"Tipo de janela CAD inválido: '{window}'. Use 'croqui', 'desenho' ou 'forma'.")
+
+    if win_kind == "croqui":
+        opened = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel)
+        if not opened:
+            avail = []
+            try:
+                avail = [p["nome"] for p in drv.list_floors().get("pavimentos", [])]
+            except Exception:
+                pass
+            raise ValueError(
+                f"Pavimento '{floor_name}' não encontrado no projeto '{drv.get_project_name()}' "
+                f"(ou não foi possível abrir seu Croqui). Pavimentos disponíveis: {avail}"
+            )
+        return opened
+
+    prefix = "desenho" if win_kind == "desenho" else "forma"
+    needle_tab = f"{prefix}-{floor_name.strip().lower()}"
+    for nm, ti in drv.list_croqui_tabs():
+        if needle_tab in nm.strip().lower():
+            r = ti.rectangle()
+            if r.width() > 20 and r.height() > 5:
+                mouse.click(coords=(r.left + min(40, r.width() // 3), r.mid_point().y))
+            else:
+                ti.select()
+            safe_sleep(0.5)
+            drv._refresh_status_bar()
+            return nm
+
+    if win_kind == "desenho" and hasattr(drv, "open_desenho_window"):
+        res_open = drv.open_desenho_window(floor_name)
+        drv._refresh_status_bar()
+        return (res_open.get("tab") if isinstance(res_open, dict) else res_open) or f"Desenho-{floor_name}"
+
+    if not drv.tree_hwnd:
+        raise RuntimeError("Árvore 'Edificação' não encontrada para abrir a janela solicitada.")
+    tv_w32 = drv.app_w32.window(handle=drv.tree_hwnd).wrapper_object()
+    fl_low = floor_name.strip().lower()
+
+    def _find_fl(node):
+        if (node.text() or "").strip().lower() == fl_low:
+            return node
+        if (node.text() or "").strip().lower() == "pavimentos":
+            try:
+                node.expand()
+                safe_sleep(0.15)
+            except Exception:
+                pass
+        for ch in node.children():
+            r = _find_fl(ch)
+            if r is not None:
+                return r
+        return None
+
+    rt = tv_w32.tree_root()
+    fl_node = None
+    while rt is not None and fl_node is None:
+        fl_node = _find_fl(rt)
+        rt = rt.next_item() if hasattr(rt, "next_item") else None
+    if fl_node is None:
+        avail = []
+        try:
+            avail = [p["nome"] for p in drv.list_floors().get("pavimentos", [])]
+        except Exception:
+            pass
+        raise ValueError(
+            f"Pavimento '{floor_name}' não encontrado no projeto '{drv.get_project_name()}'. "
+            f"Pavimentos disponíveis: {avail}"
+        )
+    fl_node.expand()
+    safe_sleep(0.2)
+    child_lbl = "forma" if win_kind == "forma" else "desenho"
+    target_node = next((ch for ch in fl_node.children() if (ch.text() or "").strip().lower() == child_lbl), None)
+    if target_node is None:
+        raise ValueError(f"Nó '{child_lbl.capitalize()}' não encontrado sob '{floor_name}' na árvore Edificação.")
+    target_node.ensure_visible()
+    target_node.select()
+    safe_sleep(0.15)
+    send_keys("{ENTER}", pause=0.05)
+    safe_sleep(0.8)
+    drv._refresh_status_bar()
+    return _find_active_tab_title(drv) or f"{child_lbl.capitalize()}-{floor_name}"
+
+
+def _ensure_cad_window_active(
+    drv: EberickDriver,
+    floor_name: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    window: str = "croqui",
+) -> str:
+    """
+    Garante que exista uma janela CAD (Croqui, Desenho ou Forma — única situação em que a
+    guia `DESENHO -> Níveis` e a barra `Comando` existem!) ativa antes de manipular níveis.
+    """
+    if floor_name:
+        tab_title = _open_floor_cad_window(drv, floor_name, window=window, sublevel=sublevel)
+    else:
+        tab_title = _find_active_tab_title(drv)
+
+    if not _has_active_cad_canvas(drv):
+        cur_desc = f"'{tab_title}'" if tab_title else "nenhuma janela aberta"
+        raise RuntimeError(
+            f"Nenhuma janela CAD (Croqui, Desenho ou Forma) está ativa no Eberick (aba atual: {cur_desc}). "
+            f"A guia 'DESENHO -> Níveis' só fica disponível quando há uma janela CAD ativa (não aparece "
+            f"com o projeto vazio nem em painéis como Vigas/Pilares/Pórtico 3D). "
+            f"Abra um Croqui/Desenho/Forma ou informe `--floor <pavimento> [--window croqui|desenho|forma]`."
+        )
+    return _find_active_tab_title(drv) or tab_title or "(janela CAD ativa)"
+
+
 def _select_desenho_tab(drv: EberickDriver) -> None:
     drv._bring_to_front_maximized()
     mouse.click(coords=DESENHO_TAB_XY)
@@ -80,15 +231,17 @@ def get_layer_profile(
     drv: EberickDriver,
     floor_name: Optional[str] = None,
     sublevel: Optional[str] = None,
+    window: str = "croqui",
 ) -> Dict[str, Any]:
     """
     Lê o perfil de níveis ativo (ex.: 'Geral', 'Personalizado', 'Croqui') e lista todos os
     perfis disponíveis no dropdown da guia `DESENHO -> Níveis` via UIA `is_selected()`.
+    Valida que existe uma janela CAD (Croqui, Desenho ou Forma) ativa antes de acessar a guia DESENHO.
     """
     check_abort()
     drv.ensure_project_open()
+    active_tab = _ensure_cad_window_active(drv, floor_name=floor_name, sublevel=sublevel, window=window)
     drv.cancel_all()
-    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel) if floor_name else None
 
     popup_hwnd, items = _open_profile_popup(drv)
     profiles = [it["name"] for it in items]
@@ -110,17 +263,18 @@ def set_layer_profile(
     profile_name: str,
     floor_name: Optional[str] = None,
     sublevel: Optional[str] = None,
+    window: str = "croqui",
     apply: bool = False,
 ) -> Dict[str, Any]:
     """
     Altera o perfil de níveis da janela CAD ativa (guia `DESENHO -> Níveis`).
     Use `profile_name="Geral"` para restaurar todos os níveis após `isonivel` ou `deslnivel`.
-    Dry-run por padrão (`apply=False`).
+    Valida que existe uma janela CAD (Croqui, Desenho ou Forma) ativa. Dry-run por padrão (`apply=False`).
     """
     check_abort()
     drv.ensure_project_open()
+    active_tab = _ensure_cad_window_active(drv, floor_name=floor_name, sublevel=sublevel, window=window)
     drv.cancel_all()
-    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel) if floor_name else None
 
     popup_hwnd, items = _open_profile_popup(drv)
     profiles = [it["name"] for it in items]
@@ -224,8 +378,8 @@ def _run_layer_pick_cmd(
         )
         return plan
 
+    active_tab = _ensure_cad_window_active(drv, floor_name=floor_name, sublevel=sublevel, window="croqui")
     drv.cancel_all()
-    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel)
 
     drv.send_command(native_cmd, wait_after=0.45)
     trace = [{"step": "start", "prompt": drv.get_prompt()}]
@@ -340,6 +494,7 @@ def list_layers(
     drv: EberickDriver,
     floor_name: Optional[str] = None,
     sublevel: Optional[str] = None,
+    window: str = "croqui",
     in_use_only: bool = True,
 ) -> Dict[str, Any]:
     """
@@ -349,8 +504,8 @@ def list_layers(
     """
     check_abort()
     drv.ensure_project_open()
+    active_tab = _ensure_cad_window_active(drv, floor_name=floor_name, sublevel=sublevel, window=window)
     drv.cancel_all()
-    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel) if floor_name else None
 
     dh = _open_niveis_dialog(drv)
     try:
@@ -400,6 +555,7 @@ def set_layers(
     drv: EberickDriver,
     floor_name: Optional[str] = None,
     sublevel: Optional[str] = None,
+    window: str = "croqui",
     show: Optional[List[str]] = None,
     hide: Optional[List[str]] = None,
     activate: Optional[List[str]] = None,
@@ -409,7 +565,7 @@ def set_layers(
 ) -> Dict[str, Any]:
     """
     Altera propriedades (`Visível`, `Ativo`, `Nível atual`) de níveis específicos na janela
-    `DESENHO -> Níveis` do croqui ativo. Dry-run por padrão (`apply=False`).
+    `DESENHO -> Níveis` da janela CAD ativa (Croqui, Desenho ou Forma). Dry-run por padrão (`apply=False`).
     """
     check_abort()
     drv.ensure_project_open()
@@ -428,6 +584,7 @@ def set_layers(
         "applied": bool(apply),
         "floor": floor_name,
         "sublevel": sublevel,
+        "window": window,
         "show": sorted(show_set),
         "hide": sorted(hide_set),
         "activate": sorted(act_set),
@@ -438,8 +595,8 @@ def set_layers(
         plan["note"] = "Dry-run: passe --apply (ou apply=True) para aplicar as alterações de níveis."
         return plan
 
+    active_tab = _ensure_cad_window_active(drv, floor_name=floor_name, sublevel=sublevel, window=window)
     drv.cancel_all()
-    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel) if floor_name else None
 
     dh = _open_niveis_dialog(drv)
     changes = []

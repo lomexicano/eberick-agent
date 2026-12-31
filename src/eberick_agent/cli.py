@@ -472,10 +472,11 @@ def cmd_cad_layers_profile(args):
             profile_name=args.profile,
             floor_name=args.floor,
             sublevel=args.sublevel,
+            window=args.window,
             apply=args.apply,
         )
     else:
-        res = get_layer_profile(drv, floor_name=args.floor, sublevel=args.sublevel)
+        res = get_layer_profile(drv, floor_name=args.floor, sublevel=args.sublevel, window=args.window)
     _out(res, True if args.json else False)
 
 
@@ -516,6 +517,7 @@ def cmd_cad_layers_list(args):
         drv,
         floor_name=args.floor,
         sublevel=args.sublevel,
+        window=args.window,
         in_use_only=not args.all,
     )
     _out(res, True if args.json else False)
@@ -528,6 +530,7 @@ def cmd_cad_layers_set(args):
         drv,
         floor_name=args.floor,
         sublevel=args.sublevel,
+        window=args.window,
         show=_split_csv_list(args.show) if args.show else None,
         hide=_split_csv_list(args.hide) if args.hide else None,
         activate=_split_csv_list(args.activate) if args.activate else None,
@@ -3138,8 +3141,9 @@ def build_parser():
 
     p_clp = sp_clay.add_parser("profile", help="Lê o perfil de níveis atual/disponíveis ou alterna para outro perfil (ex.: `Geral` para encerrar isolamento)")
     p_clp.add_argument("profile", nargs="?", help="Nome do perfil desejado (ex.: 'Geral', 'Croqui', 'Forma' — omita para apenas ler)")
-    p_clp.add_argument("--floor", help="Pavimento opcional para ativar antes")
-    p_clp.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_clp.add_argument("--floor", help="Opcional: abre/ativa este pavimento antes (se omitido, atua na janela CAD já aberta — Croqui, Desenho ou Forma)")
+    p_clp.add_argument("--window", default="croqui", choices=["croqui", "desenho", "forma"], help="Tipo de janela CAD ao informar --floor (padrão: croqui)")
+    p_clp.add_argument("--sublevel", help="Subnível intermediário opcional (usado com --floor)")
     p_clp.add_argument("--apply", action="store_true", help="Aplicar troca de perfil no Eberick (sem --apply faz dry-run)")
     p_clp.set_defaults(func=cmd_cad_layers_profile)
 
@@ -3160,13 +3164,15 @@ def build_parser():
     p_clh.set_defaults(func=cmd_cad_layers_hide)
 
     p_cll = sp_clay.add_parser("list", help="Lista os níveis em uso na janela (com Visível/Ativo) ou todos os níveis do projeto (`DESENHO -> Níveis`)")
-    p_cll.add_argument("--floor", help="Pavimento opcional")
+    p_cll.add_argument("--floor", help="Opcional: abre/ativa este pavimento antes (se omitido, atua na janela CAD já aberta)")
+    p_cll.add_argument("--window", default="croqui", choices=["croqui", "desenho", "forma"], help="Tipo de janela CAD ao informar --floor (padrão: croqui)")
     p_cll.add_argument("--sublevel", help="Subnível intermediário opcional")
     p_cll.add_argument("--all", action="store_true", help="Listar todos os ~700 níveis cadastrados no projeto (padrão: apenas em uso na janela)")
     p_cll.set_defaults(func=cmd_cad_layers_list)
 
     p_cls = sp_clay.add_parser("set", help="Liga/desliga (`--show`/`--hide`), ativa/desativa (`--activate`/`--deactivate`) ou muda o nível atual na janela `Níveis`")
-    p_cls.add_argument("--floor", help="Pavimento opcional")
+    p_cls.add_argument("--floor", help="Opcional: abre/ativa este pavimento antes (se omitido, atua na janela CAD já aberta)")
+    p_cls.add_argument("--window", default="croqui", choices=["croqui", "desenho", "forma"], help="Tipo de janela CAD ao informar --floor (padrão: croqui)")
     p_cls.add_argument("--sublevel", help="Subnível intermediário opcional")
     p_cls.add_argument("--show", action="append", help="Nível(is) a tornar Visível (ex.: CR-Vigas,CR-Lajes)")
     p_cls.add_argument("--hide", action="append", help="Nível(is) a ocultar (Visível=False)")
