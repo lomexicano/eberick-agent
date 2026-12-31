@@ -171,11 +171,14 @@ def _read_crq_raw_entities(crq_path: str) -> Dict[str, Any]:
                     gamma = _f(st.get("702"))
                     q_kgf_m = round(h_par * e_par * 100.0 * gamma, 1) if (h_par and e_par and gamma) else 0.0
                     if h_par > 0 or q_kgf_m > 0:
-                        paredes.append({
+                        p_rec = {
                             "altura_cm": h_par,
                             "espessura_cm": e_par,
                             "carga_estimada_kgf_m": q_kgf_m,
-                        })
+                        }
+                        if _i(st.get("4914"), 0) == 1 and st.get("5150"):
+                            p_rec["grupo_carga_tipica"] = st["5150"][0]
+                        paredes.append(p_rec)
             trechos[cur["3"][0]] = {
                 "id": cur["3"][0],
                 "n1": cur.get("521", [""])[0],
@@ -206,6 +209,7 @@ def _read_crq_raw_entities(crq_path: str) -> Dict[str, Any]:
                 "espessura_cm": round(_f(cur.get("672")), 2),
                 "acidental_kgf_m2": acid,
                 "revestimento_kgf_m2": rev,
+                "grupo_carga_tipica": cur["5150"][0] if (_i(cur.get("4914"), 0) == 1 and cur.get("5150")) else None,
                 "bordo_ids": list(cur.get("523", [])),
                 "num_bordos": len(cur.get("523", [])),
             })
@@ -400,6 +404,7 @@ def parse_crq_elements(
             "cargas": {
                 "revestimento_kgf_m2": lj["revestimento_kgf_m2"],
                 "acidental_kgf_m2": lj["acidental_kgf_m2"],
+                **({"grupo_carga_tipica": lj["grupo_carga_tipica"]} if lj.get("grupo_carga_tipica") else {}),
             },
             "origem": "crq",
         })

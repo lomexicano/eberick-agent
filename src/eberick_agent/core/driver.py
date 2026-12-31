@@ -189,6 +189,12 @@ class EberickDriver:
             if win32gui.IsWindowVisible(ch) and win32gui.GetClassName(ch) == "SysTreeView32":
                 self.tree_hwnd = ch
         win32gui.EnumChildWindows(self.main_hwnd, cb_ch, None)
+        if self.tree_hwnd is None:
+            # Fallback: Edificação SysTreeView32 exists even when hidden behind 3D 'PAVIMENTOS' dock tab!
+            def cb_ch_any(ch, _):
+                if self.tree_hwnd is None and win32gui.GetClassName(ch) == "SysTreeView32":
+                    self.tree_hwnd = ch
+            win32gui.EnumChildWindows(self.main_hwnd, cb_ch_any, None)
 
         if not quiet:
             print(f"Conectado ao Eberick: pid={self.pid} hwnd={self.main_hwnd} title='{title}'")
@@ -350,13 +356,21 @@ class EberickDriver:
                 pass
             if not already:
                 r = ti.rectangle()
-                if r.width() > 20 and r.height() > 5:
+                if r.left > 5 and r.right < 1540 and r.width() > 20 and r.height() > 5:
                     cx = r.left + min(40, r.width() // 3)
                     cy = r.mid_point().y
                     mouse.click(coords=(cx, cy))
                 else:
-                    ti.select()
+                    try:
+                        ti.select()
+                    except Exception:
+                        pass
                 safe_sleep(0.5)
+                try:
+                    if not bool(ti.is_selected()):
+                        return None
+                except Exception:
+                    pass
             self._refresh_status_bar()
             return nm
         return None
@@ -368,6 +382,7 @@ class EberickDriver:
         existing = self.select_croqui_tab(pavimento_name)
         if existing:
             return existing
+        self.ensure_edificacao_visible()
         if not self.tree_hwnd:
             return None
         try:
@@ -407,23 +422,52 @@ class EberickDriver:
                         target = ch
                         break
                 if target is not None:
+                    self._bring_to_front_maximized()
                     target.ensure_visible()
                     safe_sleep(0.1)
-                    tr = target.client_rect() if hasattr(target, "client_rect") else target.rectangle()
-                    tv_l, tv_t, tv_r, tv_b = win32gui.GetWindowRect(self.tree_hwnd)
-                    _, _, cli_w, cli_h = win32gui.GetClientRect(self.tree_hwnd)
-                    in_client = (0 <= tr.left < tr.right <= cli_w and 0 <= tr.top < tr.bottom <= cli_h)
-                    in_screen = (tv_l <= tr.left < tr.right <= tv_r and tv_t <= tr.top < tr.bottom <= tv_b)
-                    if (in_client or in_screen) and tr.height() > 4:
-                        target.click_input(double=True)
-                        safe_sleep(0.7)
-                        self._refresh_status_bar()
-                        return self.select_croqui_tab(pavimento_name) or f"Croqui-{pavimento_name}"
-                    else:
-                        print(f"  [aviso] Rect de '{pavimento_name}/Croqui' fora da árvore ({tr}); pulando clique.")
+                    target.select()
+                    safe_sleep(0.1)
+                    try:
+                        cr = target.client_rect()
+                        sx, sy = win32gui.ClientToScreen(
+                            self.tree_hwnd, ((cr.left + cr.right) // 2, (cr.top + cr.bottom) // 2)
+                        )
+                        mouse.click(coords=(sx, sy))
+                        safe_sleep(0.08)
+                    except Exception:
+                        pass
+                    target.select()
+                    safe_sleep(0.06)
+                    send_keys("{ENTER}", pause=0.05)
+                    safe_sleep(0.8)
+                    self._refresh_status_bar()
+                    return self.select_croqui_tab(pavimento_name) or f"Croqui-{pavimento_name}"
         except Exception as e:
             print(f"  [aviso] Falha ao abrir croqui '{pavimento_name}' pela árvore: {e}")
         return None
+
+    def ensure_edificacao_visible(self):
+        """Se a aba lateral 'Edificação' estiver oculta (ex.: sob 'PAVIMENTOS' do Pórtico 3D), ativa-a."""
+        if self.tree_hwnd and win32gui.IsWindowVisible(self.tree_hwnd):
+            return True
+        try:
+            self._bring_to_front_maximized()
+            dock_tabs = [
+                t for t in self.win_uia.descendants(control_type="TabItem")
+                if t.rectangle().top > 820 and t.rectangle().left > 1200
+            ]
+            if dock_tabs:
+                dock_tabs.sort(key=lambda t: t.rectangle().left)
+                r = dock_tabs[0].rectangle()
+                mouse.click(coords=(r.mid_point().x, r.mid_point().y))
+                safe_sleep(0.35)
+            def cb_vis(ch, _):
+                if win32gui.IsWindowVisible(ch) and win32gui.GetClassName(ch) == "SysTreeView32":
+                    self.tree_hwnd = ch
+            win32gui.EnumChildWindows(self.main_hwnd, cb_vis, None)
+            return bool(self.tree_hwnd and win32gui.IsWindowVisible(self.tree_hwnd))
+        except Exception:
+            return False
 
     def read_edificacao_tree(self):
         check_abort()
@@ -1308,6 +1352,7 @@ class EberickDriver:
         self.ensure_project_open()
         self.cancel_all()
         self.focus()
+        self.ensure_edificacao_visible()
         if not self.tree_hwnd:
             raise RuntimeError("Árvore 'Edificação' (SysTreeView32) não encontrada.")
 
@@ -2865,6 +2910,7 @@ class EberickDriver:
         self.ensure_project_open()
         self.cancel_all()
         self.focus()
+        self.ensure_edificacao_visible()
         if not self.tree_hwnd:
             raise RuntimeError("Árvore 'Edificação' (SysTreeView32) não encontrada.")
 

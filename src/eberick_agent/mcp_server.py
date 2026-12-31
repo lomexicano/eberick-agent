@@ -941,6 +941,44 @@ def eberick_layers_manage(
 
 
 @mcp.tool()
+def eberick_typical_loads_list(
+    category: str = "Lajes",
+    search: Optional[str] = None,
+    with_details: bool = False,
+    limit: int = 40,
+) -> Dict[str, Any]:
+    """Lista os grupos cadastrados em `Sistema -> Cargas típicas` (Lajes, Patamares, Lances de escada,
+    Rampas, Paredes) com leitura direta Win32 (instantânea). Se `with_details=True`, retorna também
+    as cargas acidentais, revestimentos e camadas de cada grupo."""
+    from eberick_agent.core.typical_loads import list_typical_loads
+    return list_typical_loads(_drv(), category=category, search=search, with_details=with_details, limit=limit)
+
+
+@mcp.tool()
+def eberick_typical_loads_apply(
+    floor: str,
+    elem_type: str,
+    group_name: str,
+    targets: List[str],
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Aplica um grupo de Carga Típica (NBR 6120:2019) de forma otimizada a uma lista de lajes ou
+    paredes sobre vigas: atribui o grupo ao 1º elemento e replica em lote nos demais via `cpdados`
+    (`Grupo de carga` / `Carga de parede`). Dry-run por padrão; passe `apply=True` para executar."""
+    from eberick_agent.core.typical_loads import apply_typical_load
+    return apply_typical_load(
+        _drv(),
+        floor_name=floor,
+        elem_type=elem_type,
+        group_name=group_name,
+        targets=targets,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
 def eberick_config_get(grupo: str, item: str, tab: Optional[str] = None, all_tabs: bool = False) -> Dict[str, Any]:
     """Lê valores ao vivo de uma janela em Estrutura -> Configurações (Projeto|Desenho|Sistema|Analise) e fecha com Cancelar."""
     drv = _drv()

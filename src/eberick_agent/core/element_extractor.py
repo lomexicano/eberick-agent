@@ -476,13 +476,15 @@ def extract_pillars_prumada(
     drv: EberickDriver,
     max_pillars: int = 150,
     only_names: Optional[set] = None,
+    include_alternatives: bool = False,
 ) -> Dict[str, Any]:
     """
     Abre 'Pilares em prumada' ('Pilares do projeto') e extrai para cada pilar (ou somente
     os nomes em `only_names`, em busca rápida) e cada lance:
       - Situação (`Static id=2011`): erro, esbeltez, Fd (tf), barras, taxa (%), As, Mrd/Msd, estribo
-      - Bitolas permitidas nos ComboBoxes da guia `Resultado`:
-        `Armadura B` (40527), `Armadura H` (40528), `Estribo centro` (40532)
+      - Somente quando `include_alternatives=True`: lê também TODAS as bitolas permitidas
+        nos ComboBoxes `Armadura B` (40527), `Armadura H` (40528) e `Estribo centro` (40532).
+        Por padrão (`False`), evita abrir dropdowns, ficando ~10x mais rápido!
     """
     tab = _open_tree_element_window(drv, None, "Pilares em prumada", "Pilares do projeto")
     pw = _find_visible_child_by_class(drv.main_hwnd, "PilarWindow")
@@ -515,7 +517,7 @@ def extract_pillars_prumada(
                 break
             seen_lances.add(l_txt)
             _dismiss_popups()
-            safe_sleep(0.05)
+            safe_sleep(0.04)
 
             status_raw = get_win_text(st2011) if st2011 else ""
             parsed = parse_pilar_status_text(status_raw)
@@ -524,7 +526,7 @@ def extract_pillars_prumada(
             arm_h_sel, arm_h_opts = None, []
             est_sel, est_opts = None, []
 
-            if not parsed.get("erro"):
+            if include_alternatives and not parsed.get("erro"):
                 c1, _, t1, opts1 = _probe_cell(grid_r, gr[0] + 340, ly, expect_id=40527, dismiss_after=True)
                 if c1 == "ComboBox":
                     arm_b_sel, arm_b_opts = t1, [o.strip() for o in (opts1 or [])]
@@ -588,6 +590,7 @@ def extract_beams_floor(
     max_beams: int = 150,
     docs_dir: Optional[str] = None,
     only_names: Optional[set] = None,
+    include_alternatives: bool = False,
 ) -> Dict[str, Any]:
     """
     Abre 'Vigas-<floor_name>', garante o modo `Trechos (Alt+S)`, percorre TODAS as vigas
@@ -941,6 +944,7 @@ def extract_slabs_floor(
     max_slabs: int = 120,
     docs_dir: Optional[str] = None,
     only_names: Optional[set] = None,
+    include_alternatives: bool = False,
 ) -> Dict[str, Any]:
     """
     Abre 'Lajes-<floor_name>' e extrai:
@@ -983,8 +987,12 @@ def extract_slabs_floor(
         if want_set is not None and sname.strip().upper() not in want_set:
             continue
         st_parsed = parse_laje_status_text(get_win_text(st410) if st410 else "")
-        cx, _, tx, ox = _probe_cell(lw, mgr[0] + 600, sy, expect_id=40204, dismiss_after=True)
-        cy, _, ty, oy = _probe_cell(lw, mgr[0] + 870, sy, expect_id=40206, dismiss_after=True)
+        cx = cy = None
+        tx = ty = None
+        ox = oy = None
+        if include_alternatives:
+            cx, _, tx, ox = _probe_cell(lw, mgr[0] + 600, sy, expect_id=40204, dismiss_after=True)
+            cy, _, ty, oy = _probe_cell(lw, mgr[0] + 870, sy, expect_id=40206, dismiss_after=True)
 
         pos_x_arm = (st_parsed["positivos"].get("X") or {}).get("armadura")
         pos_y_arm = (st_parsed["positivos"].get("Y") or {}).get("armadura")
@@ -1011,42 +1019,45 @@ def extract_slabs_floor(
         if want_set is not None and len(slabs_pos) >= len(want_set):
             break
 
-    # --- 2) Guia Negativa ---
-    _dismiss_popups()
-    mouse.click(coords=(ntr[0] + 310, nty))
-    safe_sleep(0.22)
-
+    # --- 2) Guia Negativa (só percorre quando não há filtro pontual ou alternativas solicitadas) ---
     negativas = []
-    seen_neg = set()
-    row0_top, pitch, vis_rows = _measure_grid_rows(grid, mgr[0] + 80, edit_id=1260)
-    for ni in range(min(max_slabs, vis_rows + 15)):
-        check_abort()
-        if ni < vis_rows:
-            ny = row0_top + pitch // 2 + ni * pitch
-        else:
-            mouse.scroll(coords=(mgr[0] + 80, mgr[1] + 140), wheel_dist=-3)
-            safe_sleep(0.1)
-            ny = row0_top + pitch // 2 + (vis_rows - 1) * pitch
-        _, cid, apoio, _ = _probe_cell(lw, mgr[0] + 80, ny, expect_id=1260, dismiss_after=False)
-        if cid != 1260 or not apoio:
-            break
+    if want_set is None or include_alternatives:
         _dismiss_popups()
-        safe_sleep(0.05)
-        st_neg = parse_laje_status_text(get_win_text(st410) if st410 else "")
-        cn, _, tn, on = _probe_cell(lw, mgr[0] + 800, ny, expect_id=1265, dismiss_after=True)
-        sig = (apoio, tn, st_neg["continuidade"].get("Md_kgfm_m"), st_neg.get("erro"))
-        if sig in seen_neg and ni > 0:
-            break
-        seen_neg.add(sig)
-        negativas.append({
-            "apoio": apoio,
-            "erro": st_neg.get("erro"),
-            "continuidade": st_neg["continuidade"],
-            "armadura_negativa": {
-                "selecionada": tn if cn == "ComboBox" else None,
-                "permitidas": [o.strip() for o in (on or [])] if cn == "ComboBox" else [],
-            },
-        })
+        mouse.click(coords=(ntr[0] + 310, nty))
+        safe_sleep(0.22)
+
+        seen_neg = set()
+        row0_top, pitch, vis_rows = _measure_grid_rows(grid, mgr[0] + 80, edit_id=1260)
+        for ni in range(min(max_slabs, vis_rows + 15)):
+            check_abort()
+            if ni < vis_rows:
+                ny = row0_top + pitch // 2 + ni * pitch
+            else:
+                mouse.scroll(coords=(mgr[0] + 80, mgr[1] + 140), wheel_dist=-3)
+                safe_sleep(0.1)
+                ny = row0_top + pitch // 2 + (vis_rows - 1) * pitch
+            _, cid, apoio, _ = _probe_cell(lw, mgr[0] + 80, ny, expect_id=1260, dismiss_after=False)
+            if cid != 1260 or not apoio:
+                break
+            _dismiss_popups()
+            safe_sleep(0.05)
+            st_neg = parse_laje_status_text(get_win_text(st410) if st410 else "")
+            cn = tn = on = None
+            if include_alternatives:
+                cn, _, tn, on = _probe_cell(lw, mgr[0] + 800, ny, expect_id=1265, dismiss_after=True)
+            sig = (apoio, tn, st_neg["continuidade"].get("Md_kgfm_m"), st_neg.get("erro"))
+            if sig in seen_neg and ni > 0:
+                break
+            seen_neg.add(sig)
+            negativas.append({
+                "apoio": apoio,
+                "erro": st_neg.get("erro"),
+                "continuidade": st_neg["continuidade"],
+                "armadura_negativa": {
+                    "selecionada": tn if cn == "ComboBox" else None,
+                    "permitidas": [o.strip() for o in (on or [])] if cn == "ComboBox" else [],
+                },
+            })
 
     _dismiss_popups()
     return {

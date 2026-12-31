@@ -541,6 +541,48 @@ def cmd_cad_layers_set(args):
     _out(res, True if args.json else False)
 
 
+def cmd_cad_typical_load_list(args):
+    from eberick_agent.core.typical_loads import list_typical_loads
+    drv = _connect(quiet=True)
+    res = list_typical_loads(
+        drv,
+        category=args.category,
+        search=args.search,
+        with_details=args.details,
+        limit=args.limit,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_typical_load_create(args):
+    from eberick_agent.core.typical_loads import create_typical_load
+    drv = _connect(quiet=True)
+    res = create_typical_load(
+        drv,
+        category=args.category,
+        name=args.name,
+        acidental=args.acidental,
+        parede_kgf_m2=args.parede_kgf_m2,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_typical_load_apply(args):
+    from eberick_agent.core.typical_loads import apply_typical_load
+    drv = _connect(quiet=True)
+    res = apply_typical_load(
+        drv,
+        floor_name=args.floor,
+        elem_type=args.type,
+        group_name=args.group,
+        targets=_split_csv_list([args.targets]),
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
 def cmd_crq_beams(args):
     from eberick_agent.core.crq_parser import parse_crq_beams
     res = parse_crq_beams(args.crq_path)
@@ -3181,6 +3223,33 @@ def build_parser():
     p_cls.add_argument("--current", help="Definir 'Nível atual da janela corrente'")
     p_cls.add_argument("--apply", action="store_true", help="Confirmar alterações em 'Níveis'")
     p_cls.set_defaults(func=cmd_cad_layers_set)
+
+    p_ctl = sp_cad.add_parser("typical-load", help="Cargas Típicas (NBR 6120:2019): listar/criar grupos e aplicar em lote via cpdados")
+    sp_ctl = p_ctl.add_subparsers(dest="tl_cmd", required=True)
+
+    p_tll = sp_ctl.add_parser("list", help="Lista grupos cadastrados em Sistema -> Cargas típicas (Lajes, Paredes, etc.)")
+    p_tll.add_argument("--category", default="Lajes", help="Aba: Lajes|Patamares|Lances|Rampas|Paredes (padrão: Lajes)")
+    p_tll.add_argument("--search", help="Filtro por trecho do nome (ex.: 'Dormitórios', '18cm')")
+    p_tll.add_argument("--details", action="store_true", help="Ler também os valores de carga e camadas de revestimento")
+    p_tll.add_argument("--limit", type=int, default=40, help="Limite de grupos retornados (padrão: 40)")
+    p_tll.set_defaults(func=cmd_cad_typical_load_list)
+
+    p_tlc = sp_ctl.add_parser("create", help="Cadastra um novo grupo em Sistema -> Cargas típicas")
+    p_tlc.add_argument("--category", default="Lajes", help="Aba: Lajes|Patamares|Lances|Rampas|Paredes")
+    p_tlc.add_argument("--name", required=True, help="Nome do novo grupo de carga típica")
+    p_tlc.add_argument("--acidental", type=float, help="Carga acidental (kgf/m²) para Lajes/Patamares/Rampas")
+    p_tlc.add_argument("--parede-kgf-m2", type=float, help="Carga direta de parede (kgf/m²) para aba Paredes")
+    p_tlc.add_argument("--apply", action="store_true", help="Confirmar e gravar (sem --apply faz dry-run)")
+    p_tlc.set_defaults(func=cmd_cad_typical_load_create)
+
+    p_tla = sp_ctl.add_parser("apply", help="Aplica grupo típico no 1º elemento e replica em lote nos demais via cpdados")
+    p_tla.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_tla.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_tla.add_argument("--type", required=True, choices=["laje", "viga"], help="Tipo de elemento: laje ou viga (parede)")
+    p_tla.add_argument("--group", required=True, help="Nome (ou trecho) do grupo típico (ex.: '008 - Residencial - Dormitórios')")
+    p_tla.add_argument("--targets", required=True, help="Lista CSV de elementos alvo (ex.: 'L202,L203,L204')")
+    p_tla.add_argument("--apply", action="store_true", help="Aplicar ao vivo (sem --apply faz dry-run)")
+    p_tla.set_defaults(func=cmd_cad_typical_load_apply)
 
     p_cur = sp_cad.add_parser("undo", help="Desfaz (`desfazer`) ou refaz (`refazer`) ações no croqui")
     p_cur.add_argument("--floor", help="Pavimento opcional")

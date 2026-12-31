@@ -26,6 +26,7 @@ Principais operações:
          - `flechas` / `flecha_imediata_max` / `flecha_diferida_max` / `flecha_total_max`
          - `erro` / `erros` (erros ELU + alerta ELS de flecha excessiva)
 """
+import fnmatch
 import os
 import re
 import tempfile
@@ -146,13 +147,67 @@ def _name_matches(elem_name: str, name: Optional[str], pattern: Optional[re.Patt
     if name:
         n_low = name.strip().lower()
         e_low = elem_name.strip().lower()
-        # Exact match OR substring match (if exact match wanted, regex ^V7$ works too)
-        if e_low != n_low and n_low not in e_low:
+        # Exact match by default (prevents 'P1' from matching P10..P18!); use '*'/'?' for wildcards or --regex
+        if "*" in n_low or "?" in n_low:
+            if not fnmatch.fnmatchcase(e_low, n_low):
+                return False
+        elif e_low != n_low:
             return False
     if pattern is not None:
         if not pattern.search(elem_name):
             return False
     return True
+
+
+def _list_floors_from_tree(drv: EberickDriver) -> List[Dict[str, Any]]:
+    """
+    Lê a lista de pavimentos, subníveis intermediários e categorias processadas diretamente
+    da árvore 'Edificação' (SEM abrir o diálogo 'Propriedades dos pavimentos' — instantâneo!).
+    """
+    if not drv.tree_hwnd:
+        try:
+            drv._bring_to_front_maximized()
+            drv.connect()
+        except Exception:
+            pass
+    tree = drv.read_edificacao_tree()
+    floors_order: List[str] = []
+    sublevels_by_floor: Dict[str, List[str]] = {}
+    cats_by_floor: Dict[str, List[str]] = {}
+    in_pavs = False
+    cur_floor = None
+    proc_nodes = {"vigas", "pilares", "lajes", "escadas", "blocos", "sapatas"}
+
+    for item in tree:
+        d = item["depth"]
+        txt = (item["text"] or "").strip()
+        if d == 0:
+            in_pavs = (txt.lower() == "pavimentos")
+            cur_floor = None
+        elif in_pavs and d == 1:
+            cur_floor = txt
+            if cur_floor not in sublevels_by_floor:
+                floors_order.append(cur_floor)
+                sublevels_by_floor[cur_floor] = []
+                cats_by_floor[cur_floor] = []
+        elif in_pavs and d == 2 and cur_floor:
+            tl = txt.lower()
+            if tl.startswith("croqui") and "(" in txt:
+                sublevels_by_floor[cur_floor].append(txt)
+            elif tl in proc_nodes:
+                cats_by_floor[cur_floor].append(txt)
+
+    return [
+        {
+            "nome": nm,
+            "altura_cm": None,
+            "nivel_cm": None,
+            "subniveis": sublevels_by_floor[nm],
+            "categorias_processadas": cats_by_floor[nm],
+            "processado": len(cats_by_floor[nm]) > 0,
+        }
+        for nm in floors_order
+    ]
 
 
 def list_floors_detailed(drv: EberickDriver) -> Dict[str, Any]:
@@ -218,6 +273,7 @@ def _collect_launched_elements(
     include_sublevels: bool = True,
     crq_files: Optional[List[str]] = None,
     want_types: Optional[Set[str]] = None,
+    exact_name: Optional[str] = None,
 ) -> Tuple[List[Dict[str, Any]], List[str]]:
     """
     Coleta todos os elementos lançados (rodados ou não!) via:
@@ -293,7 +349,14 @@ def _collect_launched_elements(
                         pass
 
         # Processed-only categories not serialized in .crq: Escadas, Blocos, Sapatas
-        if not sublevel:
+        # Se já buscamos por nome exato e já encontramos esse elemento no .crq, não abrir Escadas/Blocos/Sapatas!
+        exact_already_found = bool(
+            exact_name
+            and "*" not in exact_name
+            and "?" not in exact_name
+            and any(e["nome"].strip().lower() == exact_name.strip().lower() for e in all_els)
+        )
+        if not sublevel and not exact_already_found:
             if "escadas" in cats_low and (want_types is None or "escada" in want_types):
                 try:
                     esc = extract_stairs_floor(drv, fname)
@@ -387,7 +450,7 @@ def search_elements(
     """
     want_types = _normalize_types(elem_types)
     pat = re.compile(regex, re.I) if regex else None
-    floors_meta = list_floors_detailed(drv)["pavimentos"] if (drv is not None and not crq_files) else []
+    floors_meta = _list_floors_from_tree(drv) if (drv is not None and not crq_files) else []
 
     raw_els, warnings = _collect_launched_elements(
         drv=drv,
@@ -397,6 +460,7 @@ def search_elements(
         include_sublevels=include_sublevels,
         crq_files=crq_files,
         want_types=want_types,
+        exact_name=name if not regex else None,
     )
 
     matches = []
@@ -617,7 +681,7 @@ def get_element_info(
     need_results = bool(wanted_fields & _RESULT_FIELDS) and (drv is not None) and (not crq_files)
     need_deflections = bool(wanted_fields & _DEFLECTION_FIELDS) and (drv is not None) and (not crq_files)
 
-    floors_meta = list_floors_detailed(drv)["pavimentos"] if (drv is not None and not crq_files) else []
+    floors_meta = _list_floors_from_tree(drv) if (drv is not None and not crq_files) else []
     docs_dir = find_project_docs_dir(project_dir) if project_dir else None
 
     # Pre-load Diagnostico ELS alerts if project_dir provided
@@ -639,6 +703,7 @@ def get_element_info(
         include_sublevels=include_sublevels or bool(sublevel),
         crq_files=crq_files,
         want_types=want_types,
+        exact_name=name if not regex else None,
     )
 
     matched = [
@@ -653,11 +718,12 @@ def get_element_info(
     deflections_by_key: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
 
     if need_results and matched:
+        include_alts = "bitolas" in wanted_fields
         # 1. Pillars (all matched pillars in a single pass through Pilares em prumada!)
         pil_names = {el["nome"] for el in matched if el["tipo"] in ("pilar", "pilar_fundacao") and el.get("processado")}
         if pil_names:
             try:
-                pr = extract_pillars_prumada(drv, only_names=pil_names)
+                pr = extract_pillars_prumada(drv, only_names=pil_names, include_alternatives=include_alts)
                 for p in pr.get("pilares", []):
                     pillar_results[p["pilar"].strip().upper()] = p
             except Exception as e:
@@ -671,7 +737,7 @@ def get_element_info(
         for fl_name, bnames in beams_by_floor.items():
             if wanted_fields & {"barras", "bitolas", "taxa_armadura", "esforco_max", "erro"}:
                 try:
-                    br = extract_beams_floor(drv, fl_name, docs_dir=docs_dir, only_names=bnames)
+                    br = extract_beams_floor(drv, fl_name, docs_dir=docs_dir, only_names=bnames, include_alternatives=include_alts)
                     for b in br.get("vigas", []):
                         beam_results[(fl_name.lower(), b["viga"].strip().upper())] = b
                 except Exception as e:
@@ -695,7 +761,7 @@ def get_element_info(
                 slabs_by_floor.setdefault(el["pavimento"], set()).add(el["nome"])
         for fl_name, snames in slabs_by_floor.items():
             try:
-                sr = extract_slabs_floor(drv, fl_name, docs_dir=docs_dir, only_names=snames)
+                sr = extract_slabs_floor(drv, fl_name, docs_dir=docs_dir, only_names=snames, include_alternatives=include_alts)
                 for s in sr.get("lajes", []):
                     slab_results[(fl_name.lower(), s["laje"].strip().upper())] = s
             except Exception as e:
