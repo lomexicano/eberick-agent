@@ -411,6 +411,133 @@ def cmd_inclined_bar(args):
     _out(res, True if args.json else False)
 
 
+def cmd_pillar_verticality(args):
+    from eberick_agent.core.inclined import set_pillar_verticality
+    drv = _connect(quiet=True)
+    names = _split_csv_list(args.name)
+    res = set_pillar_verticality(
+        drv,
+        floor_name=args.floor,
+        names=names,
+        verticality=args.verticality,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_align_inclined_pillar(args):
+    from eberick_agent.core.inclined import align_inclined_pillar
+    drv = _connect(quiet=True)
+    res = align_inclined_pillar(
+        drv,
+        floor_name=args.floor,
+        pillar_name=args.name,
+        target_floor=args.target_floor,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_crq_check_supports(args):
+    from eberick_agent.core.support_audit import audit_beam_supports
+    res = audit_beam_supports(
+        crq_path=args.crq_path,
+        short_span_cm=args.short_span,
+        near_miss_cm=args.near_miss,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_check_supports(args):
+    from eberick_agent.core.support_audit import audit_beam_supports
+    drv = _connect(quiet=True)
+    res = audit_beam_supports(
+        drv=drv,
+        floor_name=args.floor,
+        sublevel=args.sublevel,
+        short_span_cm=args.short_span,
+        near_miss_cm=args.near_miss,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_layers_profile(args):
+    from eberick_agent.core.layers import get_layer_profile, set_layer_profile
+    drv = _connect(quiet=True)
+    if args.profile:
+        res = set_layer_profile(
+            drv,
+            profile_name=args.profile,
+            floor_name=args.floor,
+            sublevel=args.sublevel,
+            apply=args.apply,
+        )
+    else:
+        res = get_layer_profile(drv, floor_name=args.floor, sublevel=args.sublevel)
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_layers_isolate(args):
+    from eberick_agent.core.layers import isolate_element_layers
+    drv = _connect(quiet=True)
+    coords = [_parse_coord(c) for c in (args.coord or [])] or None
+    res = isolate_element_layers(
+        drv,
+        floor_name=args.floor,
+        names=_split_csv_list(args.name) if args.name else None,
+        coords=coords,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_layers_hide(args):
+    from eberick_agent.core.layers import hide_element_layers
+    drv = _connect(quiet=True)
+    coords = [_parse_coord(c) for c in (args.coord or [])] or None
+    res = hide_element_layers(
+        drv,
+        floor_name=args.floor,
+        names=_split_csv_list(args.name) if args.name else None,
+        coords=coords,
+        sublevel=args.sublevel,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_layers_list(args):
+    from eberick_agent.core.layers import list_layers
+    drv = _connect(quiet=True)
+    res = list_layers(
+        drv,
+        floor_name=args.floor,
+        sublevel=args.sublevel,
+        in_use_only=not args.all,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_cad_layers_set(args):
+    from eberick_agent.core.layers import set_layers
+    drv = _connect(quiet=True)
+    res = set_layers(
+        drv,
+        floor_name=args.floor,
+        sublevel=args.sublevel,
+        show=_split_csv_list(args.show) if args.show else None,
+        hide=_split_csv_list(args.hide) if args.hide else None,
+        activate=_split_csv_list(args.activate) if args.activate else None,
+        deactivate=_split_csv_list(args.deactivate) if args.deactivate else None,
+        current_layer=args.current,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
 def cmd_crq_beams(args):
     from eberick_agent.core.crq_parser import parse_crq_beams
     res = parse_crq_beams(args.crq_path)
@@ -2384,12 +2511,34 @@ def build_parser():
     p_ibar.add_argument("--apply", action="store_true", help="Executar lançamento ao vivo (sem --apply faz dry-run)")
     p_ibar.set_defaults(func=cmd_inclined_bar)
 
+    p_ipv = sp_inc.add_parser("pillar-verticality", help="Lê ou altera a Verticalidade ('Automático'|'Vertical'|'Inclinado') de pilares existentes (dry-run sem --apply)")
+    p_ipv.add_argument("--floor", required=True, help="Pavimento do croqui (ex: 'Laje 1', 'Acima')")
+    p_ipv.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_ipv.add_argument("--name", action="append", required=True, help="Nome(s) do(s) pilar(es) (aceita vírgula ou repetição, ex: P1,P4)")
+    p_ipv.add_argument("--verticality", help="Nova verticalidade: 'Automático', 'Vertical' (redução de seção sem inclinar) ou 'Inclinado' (omita para apenas ler)")
+    p_ipv.add_argument("--apply", action="store_true", help="Aplicar alteração ao vivo no diálogo 'Pilar'")
+    p_ipv.set_defaults(func=cmd_pillar_verticality)
+
+    p_ial = sp_inc.add_parser("align-pillar", help="Alinha a prumada de um pilar inclinado nos pavimentos intermediários (`alincl`; dry-run sem --apply)")
+    p_ial.add_argument("--floor", required=True, help="Pavimento superior do pilar inclinado")
+    p_ial.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_ial.add_argument("--name", required=True, help="Nome do pilar (deve estar com Verticalidade='Inclinado')")
+    p_ial.add_argument("--target-floor", help="Pavimento inferior de destino (base do alinhamento)")
+    p_ial.add_argument("--apply", action="store_true", help="Executar ao vivo no Eberick")
+    p_ial.set_defaults(func=cmd_align_inclined_pillar)
+
     # crq (exact geometry helper from exported CRQ files!)
     p_cq = sub.add_parser("crq", help="Utilitários geométricos sobre arquivos .crq (offline)")
     sp_cq = p_cq.add_subparsers(dest="crq_cmd", required=True)
     p_cb = sp_cq.add_parser("beams", help="Extrai os eixos geométricos reais e pontos médios das vigas (incluindo excentricidades 644..647)")
     p_cb.add_argument("crq_path", help="Caminho para o arquivo .crq")
     p_cb.set_defaults(func=cmd_crq_beams)
+
+    p_ccs_off = sp_cq.add_parser("check-supports", help="Audita apoios de vigas em pilares/fundações ('nós grandes'): detecta eixos ligeiramente fora da face e mini-trechos de alto cisalhamento")
+    p_ccs_off.add_argument("crq_path", help="Caminho para o arquivo .crq")
+    p_ccs_off.add_argument("--short-span", type=float, default=35.0, help="Limite de trecho curto (cm, padrão: 35)")
+    p_ccs_off.add_argument("--near-miss", type=float, default=30.0, help="Distância máxima até a face do pilar para alertar quase-apoio (cm, padrão: 30)")
+    p_ccs_off.set_defaults(func=cmd_crq_check_supports)
 
     # ifc (BIM / Modelos 3D + Extração Python via IfcOpenShell/ezdxf!)
     p_ifc = sub.add_parser("ifc", help="Modelos 3D/IFC: vinculação no Eberick + extração Python de pavimentos, paredes, lajes e plantas DXF/PNG")
@@ -2976,6 +3125,56 @@ def build_parser():
     p_cck.add_argument("check", choices=["lancamento", "proximidades", "prumadas"])
     p_cck.add_argument("--floor", required=True, help="Pavimento do croqui")
     p_cck.set_defaults(func=cmd_cad_check)
+
+    p_ccsup = sp_cad.add_parser("check-supports", help="Audita ao vivo apoios de vigas em pilares/fundações ('nós grandes'): detecta quase-apoios fora da face e mini-trechos de alto cisalhamento")
+    p_ccsup.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_ccsup.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_ccsup.add_argument("--short-span", type=float, default=35.0, help="Limite de trecho curto (cm, padrão: 35)")
+    p_ccsup.add_argument("--near-miss", type=float, default=30.0, help="Distância máxima até a face do pilar para alertar quase-apoio (cm, padrão: 30)")
+    p_ccsup.set_defaults(func=cmd_cad_check_supports)
+
+    p_clay = sp_cad.add_parser("layers", help="Controle de níveis (layers), isolamento (`isonivel`/`deslnivel`) e perfis de níveis (`Geral`, `Personalizado`, etc.) na guia Desenho")
+    sp_clay = p_clay.add_subparsers(dest="layers_cmd", required=True)
+
+    p_clp = sp_clay.add_parser("profile", help="Lê o perfil de níveis atual/disponíveis ou alterna para outro perfil (ex.: `Geral` para encerrar isolamento)")
+    p_clp.add_argument("profile", nargs="?", help="Nome do perfil desejado (ex.: 'Geral', 'Croqui', 'Forma' — omita para apenas ler)")
+    p_clp.add_argument("--floor", help="Pavimento opcional para ativar antes")
+    p_clp.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_clp.add_argument("--apply", action="store_true", help="Aplicar troca de perfil no Eberick (sem --apply faz dry-run)")
+    p_clp.set_defaults(func=cmd_cad_layers_profile)
+
+    p_cli = sp_clay.add_parser("isolate", help="Isola (`isonivel`) apenas os níveis dos elementos selecionados (muda perfil para Personalizado)")
+    p_cli.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_cli.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_cli.add_argument("--name", action="append", help="Nome(s) de elemento(s) cujos níveis devem ficar visíveis (ex.: V2,P1)")
+    p_cli.add_argument("--coord", action="append", help="Coordenada(s) X,Y alternativa(s) a --name")
+    p_cli.add_argument("--apply", action="store_true", help="Executar isolamento ao vivo")
+    p_cli.set_defaults(func=cmd_cad_layers_isolate)
+
+    p_clh = sp_clay.add_parser("hide", help="Desliga (`deslnivel`) os níveis dos elementos selecionados")
+    p_clh.add_argument("--floor", required=True, help="Pavimento do croqui")
+    p_clh.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_clh.add_argument("--name", action="append", help="Nome(s) de elemento(s) cujos níveis devem ser desligados (ex.: V2)")
+    p_clh.add_argument("--coord", action="append", help="Coordenada(s) X,Y alternativa(s) a --name")
+    p_clh.add_argument("--apply", action="store_true", help="Desligar níveis ao vivo")
+    p_clh.set_defaults(func=cmd_cad_layers_hide)
+
+    p_cll = sp_clay.add_parser("list", help="Lista os níveis em uso na janela (com Visível/Ativo) ou todos os níveis do projeto (`DESENHO -> Níveis`)")
+    p_cll.add_argument("--floor", help="Pavimento opcional")
+    p_cll.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_cll.add_argument("--all", action="store_true", help="Listar todos os ~700 níveis cadastrados no projeto (padrão: apenas em uso na janela)")
+    p_cll.set_defaults(func=cmd_cad_layers_list)
+
+    p_cls = sp_clay.add_parser("set", help="Liga/desliga (`--show`/`--hide`), ativa/desativa (`--activate`/`--deactivate`) ou muda o nível atual na janela `Níveis`")
+    p_cls.add_argument("--floor", help="Pavimento opcional")
+    p_cls.add_argument("--sublevel", help="Subnível intermediário opcional")
+    p_cls.add_argument("--show", action="append", help="Nível(is) a tornar Visível (ex.: CR-Vigas,CR-Lajes)")
+    p_cls.add_argument("--hide", action="append", help="Nível(is) a ocultar (Visível=False)")
+    p_cls.add_argument("--activate", action="append", help="Nível(is) a marcar como Ativo (selecionável)")
+    p_cls.add_argument("--deactivate", action="append", help="Nível(is) a desmarcar como Ativo (visível mas bloqueado)")
+    p_cls.add_argument("--current", help="Definir 'Nível atual da janela corrente'")
+    p_cls.add_argument("--apply", action="store_true", help="Confirmar alterações em 'Níveis'")
+    p_cls.set_defaults(func=cmd_cad_layers_set)
 
     p_cur = sp_cad.add_parser("undo", help="Desfaz (`desfazer`) ou refaz (`refazer`) ações no croqui")
     p_cur.add_argument("--floor", help="Pavimento opcional")

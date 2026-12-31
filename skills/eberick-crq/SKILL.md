@@ -179,6 +179,26 @@ O Eberick rejeita com **`Erro L24 - seção inconsistente`** qualquer pilar reta
   ```
 - **Pilares em L (`626 = 4`):** exigir `b1 >= 12 cm`, `h1 >= 12 cm`, `b >= b1 + 5 cm` e `h >= h1 + 5 cm`.
 - **Ponto fixo (`613`):** ao gerar do zero, use **sempre `613 = 0` (centro)** — assim `(100, 101)` é diretamente o centro geométrico `(Xc, Yc)` do pilar!
+- **Verticalidade de pilares (`527`):** quando o centro de um pilar se desloca em planta entre pavimentos (ex.: redução de seção `80×20` no pavimento abaixo → `50×20` acima, deslocando o CG em 15–30 cm), defina explicitamente a tag `527` em `ElementoPilar` (ou altere via `eberick-cli inclined pillar-verticality`):
+  - `527 = 0` → **`Automático`** (padrão; o Eberick decide pela sobreposição das seções).
+  - `527 = 1` → **`Inclinado`** (pilar realmente inclinado entre pavimentos; pode ser alinhado em múltiplos andares com `alincl`).
+  - `527 = 2` → **`Vertical`** (redução/mudança de seção mantendo a barra vertical no pórtico — evita que o Eberick modele um pilar inclinado indevidamente!).
+
+### 2.2.1 Pilares e Fundações como "Nós Grandes" vs Eixo das Vigas (REGRA CRÍTICA!)
+No Eberick, **pilares e fundações funcionam como "nós grandes"** (toda a área da seção transversal em planta é região de apoio válida), enquanto **vigas são barras definidas exclusivamente pelo seu eixo central**.
+
+- **Regra fundamental:** o Eberick só considera uma viga apoiada em um pilar/fundação se o **eixo da viga** cair **dentro ou sobre a face/quina** da seção do pilar.
+- **❌ ERRADO (quase-apoio fora da face → mini-trecho de alto cisalhamento):**
+  ```text
+  P7 (15x30)           P8 (15x30)
+  ┌───┐                │ V7 │
+  │ • │                │  o─┼────── V9 (eixo 2 cm ACIMA da face de P8!)
+  └───┼────── V8       ┌──┴─┐         -> V9 apoia em V7, criando um mini-trecho
+  │ V7│  (✅ OK: eixo  │ •  │            de 2 cm em V7 com cisalhamento extremo!
+  │   │   na quina!)   └────┘
+  ```
+- **✅ CERTO:** ajuste o eixo da viga (ou a seção/posição do pilar) para que o eixo incida sobre a seção ou quina do pilar (como `V8` na quina de `P7`), eliminando qualquer mini-trecho de apoio na viga transversal.
+- **Validação automática:** após gerar o `.crq` (ou no croqui aberto), execute `eberick-cli crq check-supports <arquivo.crq>` (offline) ou `eberick-cli cad check-supports --floor "<pav>"` (online) para detectar qualquer quase-apoio fora da face ou trecho curto `<= 35 cm`.
 
 ### 2.3 Alturas de Vigas (`625`) e Engaste de Lajes em Balanço
 - **Alturas de vigas (sugestão prática, não obrigatória):** quando compatível com o projeto, costuma ser conveniente adotar múltiplos de `10 cm` (`30, 40, 50, 60 cm`) pela compatibilidade com tábuas comerciais de forma (`20, 30, 40 cm`), mas alturas intermediárias (`35, 45 cm`, etc.) são perfeitamente válidas quando necessárias.

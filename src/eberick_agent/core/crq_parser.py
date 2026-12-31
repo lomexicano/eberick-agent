@@ -40,6 +40,12 @@ _FUND_TYPE_MAP = {
     3: "tubulao",
 }
 
+_PILAR_VERTICALITY_MAP = {
+    0: "Automático",
+    1: "Inclinado",
+    2: "Vertical",
+}
+
 
 def _f(vals: Optional[List[str]], default: float = 0.0) -> float:
     if not vals:
@@ -116,7 +122,10 @@ def _read_crq_raw_entities(crq_path: str) -> Dict[str, Any]:
                 h_cm = round(_f(cur.get("625")), 2)
                 if shape_code == 1 and h_cm == 0.0:
                     h_cm = b_cm
-                ang_deg = round(math.degrees(_f(cur.get("607"))), 2)
+                # 612 = Ângulo de rotação da seção em radianos (607 = ângulo de abertura da seção L)
+                ang_deg = round(math.degrees(_f(cur.get("612"))), 2)
+                abertura_deg = round(math.degrees(_f(cur.get("607"))), 2) if "607" in cur else 90.0
+                vert_code = _i(cur.get("527"), 0)
                 is_fund = cur_type == "ElPilarFundacao"
                 fund_code = _i(cur.get("630"), _i(cur.get("800"), 0)) if is_fund else None
                 pillars.append({
@@ -128,6 +137,9 @@ def _read_crq_raw_entities(crq_path: str) -> Dict[str, Any]:
                     "b_cm": b_cm,
                     "h_cm": h_cm,
                     "angulo_graus": ang_deg,
+                    "angulo_abertura_graus": abertura_deg,
+                    "verticalidade": _PILAR_VERTICALITY_MAP.get(vert_code, f"codigo_{vert_code}"),
+                    "verticalidade_codigo": vert_code,
                     "x": x,
                     "y": y,
                 })
@@ -287,6 +299,7 @@ def parse_crq_elements(
             "b_cm": p["b_cm"],
             "h_cm": p["h_cm"],
             "angulo_graus": p["angulo_graus"],
+            "verticalidade": p.get("verticalidade", "Automático"),
             "x_cm": p["x"],
             "y_cm": p["y"],
         }

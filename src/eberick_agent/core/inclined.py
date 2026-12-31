@@ -815,3 +815,288 @@ def launch_inclined_bar(
         "trace": trace,
     }
 
+
+# ==============================================================================
+# 4. PILARES — VERTICALIDADE ('Automático' | 'Vertical' | 'Inclinado') & `alincl`
+# ==============================================================================
+
+VERTICALITY_ALIASES = {
+    "automatico": "Automático",
+    "automático": "Automático",
+    "auto": "Automático",
+    "0": "Automático",
+    "inclinado": "Inclinado",
+    "incl": "Inclinado",
+    "1": "Inclinado",
+    "vertical": "Vertical",
+    "vert": "Vertical",
+    "2": "Vertical",
+}
+
+
+def _find_cad_plot_rect(drv: EberickDriver) -> Tuple[int, int, int, int]:
+    """Localiza o retângulo exato da área gráfica `TCadPlot` no croqui ativo."""
+    found: List[Tuple[int, int, int, int]] = []
+
+    def _cb(h, _):
+        if win32gui.IsWindowVisible(h) and win32gui.GetClassName(h) == "TCadPlot":
+            r = win32gui.GetWindowRect(h)
+            if (r[2] - r[0]) > 200 and (r[3] - r[1]) > 200:
+                found.append(r)
+
+    win32gui.EnumChildWindows(drv.main_hwnd, _cb, None)
+    if not found:
+        raise RuntimeError("Área gráfica 'TCadPlot' do croqui não encontrada.")
+    return found[0]
+
+
+def _open_pillar_dialog_by_zoom(
+    drv: EberickDriver,
+    floor_name: str,
+    px: float,
+    py: float,
+    sublevel: Optional[str] = None,
+) -> int:
+    """
+    Centraliza `(px, py)` no centro geométrico exato de `TCadPlot` usando `zoom` com a
+    mesma proporção `W/H` do viewport e dá duplo-clique para abrir o diálogo `'Pilar'`.
+    Resolve automaticamente `'Seleção (1 de N)'` se vigas/elementos se sobrepuserem.
+    """
+    from pywinauto import mouse
+
+    _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel)
+    drv.cancel_all()
+    rect = _find_cad_plot_rect(drv)
+    w = rect[2] - rect[0]
+    h = rect[3] - rect[1]
+    cx = (rect[0] + rect[2]) // 2
+    cy = (rect[1] + rect[3]) // 2
+
+    half_y = 35.0
+    half_x = half_y * (w / float(h))
+    drv.send_command("zoom", wait_after=0.3)
+    drv.send_coord(round(px - half_x, 2), round(py - half_y, 2), wait_after=0.25)
+    drv.send_coord(round(px + half_x, 2), round(py + half_y, 2), wait_after=0.35)
+    drv.cancel_all()
+
+    before = {h_d for h_d, _, _ in drv.list_dialogs()}
+    mouse.double_click(coords=(cx, cy))
+    safe_sleep(0.55)
+    nd = [(h_d, t, c) for h_d, t, c in drv.list_dialogs() if h_d not in before]
+    if nd and "sele" in (nd[0][1] or "").lower():
+        drv.resolve_selection_disambiguation("Pilar")
+        safe_sleep(0.45)
+        nd = [(h_d, t, c) for h_d, t, c in drv.list_dialogs() if h_d not in before]
+    if nd and "pilar" in (nd[0][1] or "").lower():
+        return nd[0][0]
+    for h_d, _, _ in nd:
+        drv.close_dialog(h_d)
+    raise RuntimeError(
+        f"Não foi possível abrir o diálogo 'Pilar' em ({px}, {py}) no pavimento '{floor_name}'. "
+        f"Verifique se o nível 'CR-Pilares' está visível e ativo."
+    )
+
+
+def set_pillar_verticality(
+    drv: EberickDriver,
+    floor_name: str,
+    names: List[str],
+    verticality: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Lê ou altera a propriedade **`Verticalidade`** (`id=1009`: `'Automático'`, `'Vertical'`
+    ou `'Inclinado'`) de um ou mais pilares existentes em `floor_name`.
+
+    Quando usar:
+      - **`Vertical`** (CRQ tag `527=2`): quando o pilar tem redução/mudança de seção em planta
+        (ex.: `80x20` no pavimento abaixo → `50x20` acima, com centro geométrico deslocado),
+        devendo permanecer vertical em vez de ser modelado como barra inclinada.
+      - **`Inclinado`** (CRQ tag `527=1`): quando o pilar realmente inclina entre pavimentos.
+      - **`Automático`** (CRQ tag `527=0`): padrão do Eberick (decide automaticamente pela
+        sobreposição das seções em planta).
+
+    Se `verticality=None`, faz apenas leitura (`read-only`). Para alterar, exige `apply=True`.
+    """
+    check_abort()
+    drv.ensure_project_open()
+
+    if not names:
+        raise ValueError("Informe ao menos um nome de pilar (ex.: ['P1']).")
+
+    target_vert = None
+    if verticality is not None:
+        key = str(verticality).strip().lower()
+        if key not in VERTICALITY_ALIASES:
+            raise ValueError(
+                f"Verticalidade inválida '{verticality}'. Use 'Automático', 'Vertical' ou 'Inclinado'."
+            )
+        target_vert = VERTICALITY_ALIASES[key]
+
+    loc = locate_elements_in_croqui(drv, floor_name=floor_name, sublevel=sublevel, names=names)
+    pilares = [e for e in (loc.get("elementos") or []) if e.get("tipo") in ("pilar", "pilar_fundacao")]
+    found_map = {p["nome"].upper(): p for p in pilares}
+    missing = [n for n in names if n.strip().upper() not in found_map]
+    if missing:
+        raise ValueError(f"Pilar(es) não encontrado(s) em '{floor_name}': {missing}")
+
+    targets = [found_map[n.strip().upper()] for n in names]
+
+    # Dry-run or read-only using CRQ tag 527 + live check!
+    if target_vert is None or not apply:
+        # Read tag 527 from exported CRQ for fast zero-UI read!
+        items_info = []
+        for t in targets:
+            items_info.append({
+                "nome": t["nome"],
+                "tipo": t["tipo"],
+                "pick_xy": t["pick_xy"],
+                "secao_cm": t.get("secao_cm"),
+                "target_verticality": target_vert,
+            })
+        # Also inspect live dialog if read-only mode requested (`verticality is None`)
+        if target_vert is None:
+            for item in items_info:
+                if item["tipo"] == "pilar_fundacao":
+                    item["current_verticality"] = "N/A (Pilar de fundação)"
+                    continue
+                dh = _open_pillar_dialog_by_zoom(drv, floor_name, item["pick_xy"][0], item["pick_xy"][1], sublevel=sublevel)
+                try:
+                    cb = drv._find_visible_ctrl(dh, 1009)
+                    if cb:
+                        import win32con
+                        sel = win32gui.SendMessage(cb, win32con.CB_GETCURSEL, 0, 0)
+                        from eberick_agent.core.driver import get_combo_items
+                        c_items = get_combo_items(cb)
+                        item["current_verticality"] = c_items[sel] if 0 <= sel < len(c_items) else None
+                finally:
+                    drv.close_dialog(dh)
+                    safe_sleep(0.15)
+        return {
+            "action": "pillar_verticality",
+            "applied": False,
+            "floor": floor_name,
+            "sublevel": sublevel,
+            "target_verticality": target_vert,
+            "pillars": items_info,
+            "note": (
+                "Leitura concluída." if target_vert is None
+                else "Dry-run: passe --apply (ou apply=True) para alterar a Verticalidade ao vivo."
+            ),
+        }
+
+    # Live apply!
+    results = []
+    for t in targets:
+        if t["tipo"] == "pilar_fundacao":
+            raise ValueError(
+                f"'{t['nome']}' é um Pilar de fundação em '{floor_name}'; o campo 'Verticalidade' "
+                f"aplica-se a pilares superiores (ElPilar) que nascem/passam sobre o pavimento inferior."
+            )
+        px, py = t["pick_xy"]
+        dh = _open_pillar_dialog_by_zoom(drv, floor_name, px, py, sublevel=sublevel)
+        try:
+            cb = drv._find_visible_ctrl(dh, 1009)
+            if not cb:
+                raise RuntimeError(f"ComboBox 'Verticalidade' (id=1009) não encontrado no diálogo de '{t['nome']}'.")
+            import win32con
+            from eberick_agent.core.driver import get_combo_items
+            c_items = get_combo_items(cb)
+            sel_before = win32gui.SendMessage(cb, win32con.CB_GETCURSEL, 0, 0)
+            prev_val = c_items[sel_before] if 0 <= sel_before < len(c_items) else None
+
+            drv.select_combo_item(dh, 1009, target_vert)
+            drv.click_button(dh, 1)  # OK
+            safe_sleep(0.4)
+            results.append({
+                "nome": t["nome"],
+                "pick_xy": [px, py],
+                "previous_verticality": prev_val,
+                "new_verticality": target_vert,
+            })
+        except Exception:
+            drv.close_dialog(dh)
+            raise
+
+    drv.cancel_all()
+    return {
+        "action": "pillar_verticality",
+        "applied": True,
+        "floor": floor_name,
+        "sublevel": sublevel,
+        "target_verticality": target_vert,
+        "pillars": results,
+    }
+
+
+def align_inclined_pillar(
+    drv: EberickDriver,
+    floor_name: str,
+    pillar_name: str,
+    target_floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """
+    Executa o comando nativo **`alincl`** (`Alinhar pilar inclinado`), selecionando o pilar
+    (que deve estar com `Verticalidade='Inclinado'`) e escolhendo o pavimento `Destino` para
+    alinhar automaticamente as seções nos pavimentos intermediários da prumada.
+    Dry-run por padrão (`apply=False`).
+    """
+    check_abort()
+    drv.ensure_project_open()
+
+    pt, meta = _resolve_node_coord(drv, floor_name, pillar_name, None, sublevel=sublevel, role="pilar inclinado")
+    plan = {
+        "action": "align_inclined_pillar",
+        "command": "alincl",
+        "applied": bool(apply),
+        "floor": floor_name,
+        "sublevel": sublevel,
+        "pillar": meta,
+        "target_floor": target_floor,
+    }
+    if not apply:
+        plan["note"] = (
+            "Dry-run: passe --apply (ou apply=True) para executar 'alincl' (o pilar precisa estar "
+            "com Verticalidade='Inclinado' e haver pavimentos intermediários abaixo)."
+        )
+        return plan
+
+    drv.cancel_all()
+    active_tab = _open_croqui_or_sublevel(drv, floor_name, sublevel=sublevel)
+
+    before = {h for h, _, _ in drv.list_dialogs()}
+    drv.send_command("alincl", wait_after=0.45)
+    pb = drv.get_prompt()
+    drv.send_coord(pt[0], pt[1], wait_after=0.55)
+    dis = _maybe_resolve_node_disambiguation(drv)
+    pa = drv.get_prompt()
+    new_dlgs = [(h, t, c) for h, t, c in drv.list_dialogs() if h not in before]
+
+    dlg_info = None
+    if new_dlgs:
+        dh, dt, _ = new_dlgs[0]
+        sc = drv.dump_dialog_schema(dh, crawl_tabs=False)
+        dlg_info = {"title": dt, "controls": [(c["id"], c["class"], c.get("label"), c.get("items")) for c in sc.get("controls", [])]}
+        if target_floor:
+            # Select target floor in first ComboBox/ListBox
+            cb = next((c for c in sc.get("controls", []) if c["class"] == "ComboBox"), None)
+            if cb:
+                drv.select_combo_item(dh, cb["id"], target_floor)
+        drv.click_button(dh, 1)
+        safe_sleep(0.45)
+    drv.cancel_all()
+
+    return {
+        **plan,
+        "active_tab": active_tab,
+        "prompt_before": pb,
+        "prompt_after": pa,
+        "disambiguation": dis,
+        "dialog": dlg_info,
+        "final_prompt": drv.get_prompt(),
+    }
+
+

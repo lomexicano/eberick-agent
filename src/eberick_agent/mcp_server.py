@@ -772,6 +772,170 @@ def eberick_inclined_bar_launch(
 
 
 @mcp.tool()
+def eberick_pillar_verticality(
+    floor: str,
+    names: List[str],
+    verticality: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lê ou altera a propriedade `Verticalidade` ('Automático', 'Vertical' ou 'Inclinado')
+    de pilares existentes no croqui de `floor`.
+    Use 'Vertical' quando houver redução/mudança de seção em planta (ex.: 80x20 -> 50x20 com centro
+    deslocado) sem inclinar o pilar; use 'Inclinado' para pilares realmente inclinados entre pavimentos;
+    use 'Automático' (padrão) para detecção automática. (No .crq corresponde à tag `527`: 0=Auto, 1=Incl, 2=Vert.)
+    Se verticality=None, apenas lê; para alterar, passe apply=True."""
+    from eberick_agent.core.inclined import set_pillar_verticality
+    return set_pillar_verticality(
+        _drv(),
+        floor_name=floor,
+        names=names,
+        verticality=verticality,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_pillar_align_inclined(
+    floor: str,
+    pillar_name: str,
+    target_floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Alinha a prumada de um pilar inclinado (`alincl`) ajustando automaticamente as seções nos
+    pavimentos intermediários entre `floor` e `target_floor`. Dry-run sem apply=True."""
+    from eberick_agent.core.inclined import align_inclined_pillar
+    return align_inclined_pillar(
+        _drv(),
+        floor_name=floor,
+        pillar_name=pillar_name,
+        target_floor=target_floor,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_check_beam_supports(
+    floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    crq_path: Optional[str] = None,
+    short_span_cm: float = 35.0,
+    near_miss_cm: float = 30.0,
+) -> Dict[str, Any]:
+    """Audita geometricamente apoios de vigas em pilares/fundações ('nós grandes'):
+    no Eberick, uma viga só se apoia em um pilar se o seu eixo central atingir a seção do pilar
+    (inclusive na face/quina). Detecta eixos ligeiramente fora da face que acabam se apoiando em
+    outra viga e criando mini-trechos curtos de alto cisalhamento. Funciona offline (crq_path) ou ao vivo (floor)."""
+    from eberick_agent.core.support_audit import audit_beam_supports
+    return audit_beam_supports(
+        drv=None if crq_path else _drv(),
+        floor_name=floor,
+        sublevel=sublevel,
+        crq_path=crq_path,
+        short_span_cm=short_span_cm,
+        near_miss_cm=near_miss_cm,
+    )
+
+
+@mcp.tool()
+def eberick_layers_profile(
+    profile_name: Optional[str] = None,
+    floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lê o perfil de níveis ativo ('Geral', 'Personalizado', 'Croqui', etc.) e lista todos os
+    perfis disponíveis na guia `DESENHO -> Níveis`. Se `profile_name` for informado com `apply=True`,
+    troca para o perfil (ex.: `profile_name='Geral'` encerra qualquer isolamento/ocultação de níveis)."""
+    from eberick_agent.core.layers import get_layer_profile, set_layer_profile
+    if profile_name:
+        return set_layer_profile(
+            _drv(),
+            profile_name=profile_name,
+            floor_name=floor,
+            sublevel=sublevel,
+            apply=apply,
+        )
+    return get_layer_profile(_drv(), floor_name=floor, sublevel=sublevel)
+
+
+@mcp.tool()
+def eberick_layers_isolate(
+    floor: str,
+    names: Optional[List[str]] = None,
+    coords: Optional[List[List[float]]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Isola (`isonivel`) apenas os níveis dos elementos selecionados em `floor` (perfil muda para
+    'Personalizado'; use `eberick_layers_profile('Geral', apply=True)` para restaurar). Dry-run sem apply=True."""
+    from eberick_agent.core.layers import isolate_element_layers
+    return isolate_element_layers(
+        _drv(),
+        floor_name=floor,
+        names=names,
+        coords=[tuple(c) for c in coords] if coords else None,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_layers_hide(
+    floor: str,
+    names: Optional[List[str]] = None,
+    coords: Optional[List[List[float]]] = None,
+    sublevel: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Desliga (`deslnivel`) os níveis dos elementos selecionados em `floor` (use
+    `eberick_layers_profile('Geral', apply=True)` para restaurar). Dry-run sem apply=True."""
+    from eberick_agent.core.layers import hide_element_layers
+    return hide_element_layers(
+        _drv(),
+        floor_name=floor,
+        names=names,
+        coords=[tuple(c) for c in coords] if coords else None,
+        sublevel=sublevel,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_layers_manage(
+    floor: Optional[str] = None,
+    sublevel: Optional[str] = None,
+    in_use_only: bool = True,
+    show: Optional[List[str]] = None,
+    hide: Optional[List[str]] = None,
+    activate: Optional[List[str]] = None,
+    deactivate: Optional[List[str]] = None,
+    current_layer: Optional[str] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lista ou edita níveis individuais na janela `DESENHO -> Níveis` (Visível, Ativo, Nível atual).
+    Se show/hide/activate/deactivate/current_layer forem omitidos, apenas lista os níveis (read-only).
+    Para modificar, exige apply=True."""
+    from eberick_agent.core.layers import list_layers, set_layers
+    if any([show, hide, activate, deactivate, current_layer]):
+        return set_layers(
+            _drv(),
+            floor_name=floor,
+            sublevel=sublevel,
+            show=show,
+            hide=hide,
+            activate=activate,
+            deactivate=deactivate,
+            current_layer=current_layer,
+            apply=apply,
+        )
+    return list_layers(_drv(), floor_name=floor, sublevel=sublevel, in_use_only=in_use_only)
+
+
+@mcp.tool()
 def eberick_config_get(grupo: str, item: str, tab: Optional[str] = None, all_tabs: bool = False) -> Dict[str, Any]:
     """Lê valores ao vivo de uma janela em Estrutura -> Configurações (Projeto|Desenho|Sistema|Analise) e fecha com Cancelar."""
     drv = _drv()

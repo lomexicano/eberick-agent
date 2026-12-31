@@ -36,7 +36,7 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli ifc inspect <arquivo.ifc>` / `ifc storeys <arquivo.ifc>`
   - `eberick-cli ifc elements <arquivo.ifc> --storey "<pav>" --type all|walls|slabs|beams|columns|stairs|openings|spaces`
   - `eberick-cli ifc plan <arquivo.ifc> --storey "<pav>" --out-dxf <planta.dxf> --out-png <planta.png>`
-  - `eberick-cli crq beams <arquivo.crq>`
+  - `eberick-cli crq beams <arquivo.crq>` / `crq check-supports <arquivo.crq>` (audita apoios de eixos de vigas nos "nós grandes" de pilares/fundações)
   - `eberick-cli schema search <termo>` / `schema show <comando_ou_config>`
 - **Online (Eberick aberto):**
   - `eberick-cli status` / `tree` / `tabs` / `croqui open "<pav>"`
@@ -46,8 +46,9 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli desenho open|import-dxf|origin|from-ifc`
   - `eberick-cli stair launch|landing` (`Fundo plano`, `Plissada`, `Rampa` + patamares)
   - `eberick-cli ramp launch` (rampas estruturais independentes `R1, R2...` nos 13 tipos de laje; dry-run sem `--apply`)
-  - `eberick-cli inclined beam|bar` (vigas inclinadas `concreto`/`generica`/`metalica` e barras inclinadas `barraincl` por nome de pilar/nó ou XY; dry-run sem `--apply`)
-  - `eberick-cli cad prompt|send|run|locate|measure|check|undo`
+  - `eberick-cli inclined beam|bar|pillar-verticality|align-pillar` (vigas inclinadas `concreto`/`generica`/`metalica`, barras inclinadas `barraincl`, verticalidade de pilares `Automático`/`Vertical`/`Inclinado` e alinhamento `alincl`; dry-run sem `--apply`)
+  - `eberick-cli cad prompt|send|run|locate|measure|check|check-supports|undo`
+  - `eberick-cli cad layers profile|isolate|hide|list|set` (perfis de níveis `Geral`/`Personalizado`/etc., isolamento `isonivel`, desligamento `deslnivel` e edição de níveis na guia `Desenho`)
   - `eberick-cli cad copy-data|fixity|beam-links|foundation-links|slab-fixity|delete|beam-to-bar|pillar-to-node|convert-pillar|remove-stack|add-beam-span|divide-beam|unify-beams|rotate-pillar|node|fix-section|opening|camber|load|cut|renumber|move-text`
   - `eberick-cli cad draw|text|dim|line-tool|transform`
   - `eberick-cli elements find [--floor ...] [--sublevel ...] [--name ...] [--regex ...] [--type ...] [--crq ...]`
