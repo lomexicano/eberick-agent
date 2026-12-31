@@ -1844,45 +1844,35 @@ class EberickDriver:
 
     def select_qt_list_item(self, container_uia, target_substr, send_enter=True):
         """
-        Seletor universal sem mouse para dropdowns/popups Qt6 via Windows UI Automation:
-          1. API nativa UIA `SelectionItemPattern.Select()` (`it.select()`) + `{ENTER}`
-             (zero clique de mouse, independe de scroll, DPI ou resolução!)
-          2. Fallback por teclado exato: calcula delta de índice (`is_selected()`) e navega
-             com `{DOWN}`/`{UP}` + `{ENTER}` (ou type-ahead para listas longas > 30 itens).
+        Seletor universal sem mouse para dropdowns/popups Qt6:
+          1. Lê via Windows UI Automation (somente-leitura) todos os `ListItem` e o índice
+             corrente (`is_selected()`).
+          2. Navega com setas exatas (`{DOWN}`/`{UP}` × delta) + `{ENTER}` (ou digitação
+             type-ahead + `{ENTER}` para listas longas com |delta| > 30).
+        IMPORTANTE: Não usa UIA `it.select()`, pois no Qt6 `QComboBox` o `SelectionItemPattern`
+        destaca visualmente o item sem mover `QListView::currentIndex()`, fazendo o `{ENTER}`
+        ativar o item antigo em vez do novo! Setas + Enter movem `currentIndex()` e disparam
+        `QComboBox::activated(int)` de verdade.
         """
         check_abort()
         litems = [it for it in container_uia.descendants(control_type="ListItem") if (it.window_text() or "").strip()]
         needle = str(target_substr).strip().lower()
 
         target_idx = None
-        target_it = None
         target_txt = None
         for exact in (True, False):
             for idx, it in enumerate(litems):
                 txt = (it.window_text() or "").strip()
                 if (txt.lower() == needle) if exact else (needle in txt.lower()):
                     target_idx = idx
-                    target_it = it
                     target_txt = txt
                     break
-            if target_it is not None:
+            if target_idx is not None:
                 break
 
-        if target_it is None:
+        if target_idx is None:
             return None
 
-        # 1. Native Windows UIA SelectionItemPattern.Select() + Enter (zero mouse!)
-        try:
-            target_it.select()
-            safe_sleep(0.12)
-            if send_enter:
-                send_keys("{ENTER}", pause=0.04)
-                safe_sleep(0.2)
-            return {"mode": "uia_select", "index": target_idx, "value": target_txt}
-        except Exception:
-            pass
-
-        # 2. Exact keyboard navigation fallback (arrows + Enter, or type-ahead for long lists)
         cur_idx = 0
         for idx, it in enumerate(litems):
             try:
@@ -1891,22 +1881,23 @@ class EberickDriver:
                     break
             except Exception:
                 pass
+
         delta = target_idx - cur_idx
         if abs(delta) <= 30:
             key = "{DOWN}" if delta > 0 else "{UP}"
             for _ in range(abs(delta)):
-                send_keys(key, pause=0.015)
-            safe_sleep(0.1)
+                send_keys(key, pause=0.04)
+            safe_sleep(0.12)
             if send_enter:
-                send_keys("{ENTER}", pause=0.04)
-                safe_sleep(0.2)
+                send_keys("{ENTER}", pause=0.05)
+                safe_sleep(0.3)
             return {"mode": "keyboard_arrows", "index": target_idx, "delta": delta, "value": target_txt}
 
         send_keys(target_txt, with_spaces=True, pause=0.01)
         safe_sleep(0.25)
         if send_enter:
-            send_keys("{ENTER}", pause=0.04)
-            safe_sleep(0.2)
+            send_keys("{ENTER}", pause=0.05)
+            safe_sleep(0.3)
         return {"mode": "keyboard_typeahead", "index": target_idx, "value": target_txt}
 
     def _select_qt_prop_dropdown(self, dlg_hwnd, qw, label, target_substr):
