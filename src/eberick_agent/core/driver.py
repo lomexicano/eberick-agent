@@ -1842,13 +1842,79 @@ class EberickDriver:
         win32gui.EnumWindows(cb, None)
         return pops
 
+    def select_qt_list_item(self, container_uia, target_substr, send_enter=True):
+        """
+        Seletor universal sem mouse para dropdowns/popups Qt6 via Windows UI Automation:
+          1. API nativa UIA `SelectionItemPattern.Select()` (`it.select()`) + `{ENTER}`
+             (zero clique de mouse, independe de scroll, DPI ou resolução!)
+          2. Fallback por teclado exato: calcula delta de índice (`is_selected()`) e navega
+             com `{DOWN}`/`{UP}` + `{ENTER}` (ou type-ahead para listas longas > 30 itens).
+        """
+        check_abort()
+        litems = [it for it in container_uia.descendants(control_type="ListItem") if (it.window_text() or "").strip()]
+        needle = str(target_substr).strip().lower()
+
+        target_idx = None
+        target_it = None
+        target_txt = None
+        for exact in (True, False):
+            for idx, it in enumerate(litems):
+                txt = (it.window_text() or "").strip()
+                if (txt.lower() == needle) if exact else (needle in txt.lower()):
+                    target_idx = idx
+                    target_it = it
+                    target_txt = txt
+                    break
+            if target_it is not None:
+                break
+
+        if target_it is None:
+            return None
+
+        # 1. Native Windows UIA SelectionItemPattern.Select() + Enter (zero mouse!)
+        try:
+            target_it.select()
+            safe_sleep(0.12)
+            if send_enter:
+                send_keys("{ENTER}", pause=0.04)
+                safe_sleep(0.2)
+            return {"mode": "uia_select", "index": target_idx, "value": target_txt}
+        except Exception:
+            pass
+
+        # 2. Exact keyboard navigation fallback (arrows + Enter, or type-ahead for long lists)
+        cur_idx = 0
+        for idx, it in enumerate(litems):
+            try:
+                if it.is_selected():
+                    cur_idx = idx
+                    break
+            except Exception:
+                pass
+        delta = target_idx - cur_idx
+        if abs(delta) <= 30:
+            key = "{DOWN}" if delta > 0 else "{UP}"
+            for _ in range(abs(delta)):
+                send_keys(key, pause=0.015)
+            safe_sleep(0.1)
+            if send_enter:
+                send_keys("{ENTER}", pause=0.04)
+                safe_sleep(0.2)
+            return {"mode": "keyboard_arrows", "index": target_idx, "delta": delta, "value": target_txt}
+
+        send_keys(target_txt, with_spaces=True, pause=0.01)
+        safe_sleep(0.25)
+        if send_enter:
+            send_keys("{ENTER}", pause=0.04)
+            safe_sleep(0.2)
+        return {"mode": "keyboard_typeahead", "index": target_idx, "value": target_txt}
+
     def _select_qt_prop_dropdown(self, dlg_hwnd, qw, label, target_substr):
         """
         Universal resolution/DPI-safe selector for QtPropertyEditorView dropdowns:
-          1. Single-click value cell to open Qt popup ListView
-          2. Try direct UIA click if item is already visible
-          3. Otherwise type target fast (Qt type-ahead search jumps directly to item!)
-             and click the newly-visible matching ListItem (or press Enter fallback)
+          1. Open Qt popup ListView on the property's value cell
+          2. Select matching ListItem via native Windows UIA `SelectionItemPattern.Select()` + Enter
+             (or exact arrow-key / type-ahead fallback — zero mouse clicking on dropdown rows!)
         """
         check_abort()
         its = qw.descendants(control_type="TreeItem")
@@ -1872,35 +1938,13 @@ class EberickDriver:
             raise RuntimeError(f"Popup dropdown de '{label}' não abriu.")
 
         pw = self.app_uia.window(handle=pops[0])
-        needle = target_substr.strip().lower()
+        res = self.select_qt_list_item(pw, target_substr, send_enter=True)
+        if res:
+            return res
 
-        def try_click_visible():
-            pr = pw.rectangle()
-            litems = pw.descendants(control_type="ListItem")
-            for exact in (True, False):
-                for it in litems:
-                    txt = (it.window_text() or "").strip()
-                    if not txt:
-                        continue
-                    if (txt.lower() == needle) if exact else (needle in txt.lower()):
-                        ir = it.rectangle()
-                        if pr.top <= ir.mid_point().y <= pr.bottom and ir.height() > 2:
-                            mouse.click(coords=(ir.mid_point().x, ir.mid_point().y))
-                            safe_sleep(0.25)
-                            return txt
-            return None
-
-        hit = try_click_visible()
-        if hit:
-            return {"mode": "direct", "value": hit}
-
-        # Hybrid fallback: keyboard type-ahead search directly in open Qt popup!
+        # Final fallback if item is virtualized until typed
         send_keys(target_substr, with_spaces=True, pause=0.01)
-        safe_sleep(0.35)
-        hit = try_click_visible()
-        if hit:
-            return {"mode": "typed+click", "value": hit}
-
+        safe_sleep(0.3)
         send_keys("{ENTER}", pause=0.05)
         safe_sleep(0.25)
         return {"mode": "typed+enter", "value": target_substr}
@@ -2777,12 +2821,11 @@ class EberickDriver:
                 if cb:
                     cb.expand()
                     safe_sleep(0.25)
-                    for it in cb.descendants(control_type="ListItem"):
-                        if profile.lower() in (it.window_text() or "").lower():
-                            ir = it.rectangle()
-                            mouse.click(coords=(ir.mid_point().x, ir.mid_point().y))
-                            applied["profile"] = it.window_text()
-                            break
+                    sel_p = self.select_qt_list_item(cb, profile, send_enter=True)
+                    if sel_p:
+                        applied["profile"] = sel_p["value"]
+                    else:
+                        cb.collapse()
                     safe_sleep(0.2)
 
             if destination_dir:
@@ -2973,19 +3016,12 @@ class EberickDriver:
         def select_qt_combo(cb, target_substr):
             cb.expand()
             safe_sleep(0.25)
-            chosen = None
-            for it in cb.descendants(control_type="ListItem"):
-                t = (it.window_text() or "").strip()
-                if target_substr.lower() in t.lower():
-                    ir = it.rectangle()
-                    if ir.left > 0 and ir.top > 0:
-                        mouse.click(coords=(ir.mid_point().x, ir.mid_point().y))
-                        chosen = t
-                        break
-            if not chosen:
+            sel = self.select_qt_list_item(cb, target_substr, send_enter=True)
+            if not sel:
                 cb.collapse()
-            safe_sleep(0.25)
-            return chosen
+                return None
+            safe_sleep(0.2)
+            return sel["value"]
 
         def read_grid_rows():
             tbl = next(c for c in qw.descendants(control_type="Table"))
@@ -3440,15 +3476,12 @@ class EberickDriver:
                 want_sub = "global" if "global" in p_low else "local"
                 cb_pos.expand()
                 safe_sleep(0.25)
-                for it in cb_pos.descendants(control_type="ListItem"):
-                    txt = (it.window_text() or "").strip()
-                    if want_sub in txt.lower():
-                        ir = it.rectangle()
-                        if ir.left > 0 and ir.top > 0:
-                            mouse.click(coords=(ir.mid_point().x, ir.mid_point().y))
-                            chosen_pos = txt
-                            break
-                safe_sleep(0.25)
+                sel_pos = self.select_qt_list_item(cb_pos, want_sub, send_enter=True)
+                if sel_pos:
+                    chosen_pos = sel_pos["value"]
+                else:
+                    cb_pos.collapse()
+                safe_sleep(0.2)
 
             # Pick target external model (never 'Nativo' since Nativo offset is read-only)
             ext_items = [li for li in list_items if (li.window_text() or "").strip().lower() != "nativo"]

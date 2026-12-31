@@ -158,9 +158,10 @@ def set_layer_profile(
             "note": "Dry-run: passe --apply (ou apply=True) para aplicar o perfil de níveis.",
         }
 
-    r = target["rect"]
-    mouse.click(coords=((r[0] + r[2]) // 2, (r[1] + r[3]) // 2))
-    safe_sleep(0.4)
+    # Seleciona via Windows UIA SelectionItemPattern.Select() + Enter (fallback setas + Enter; zero mouse na lista!)
+    pw = drv.app_uia.window(handle=popup_hwnd)
+    sel_res = drv.select_qt_list_item(pw, target["name"], send_enter=True)
+    safe_sleep(0.25)
 
     return {
         "action": "set_layer_profile",
@@ -168,6 +169,7 @@ def set_layer_profile(
         "active_tab": active_tab,
         "previous_profile": before_profile,
         "selected_profile": target["name"],
+        "selection_method": (sel_res or {}).get("mode"),
         "available_profiles": profiles,
     }
 
