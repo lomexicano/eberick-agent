@@ -314,6 +314,103 @@ def cmd_stair_landing(args):
     _out(res, True if args.json else False)
 
 
+def cmd_ramp_launch(args):
+    from eberick_agent.core.inclined import launch_ramp
+    drv = _connect(quiet=True)
+    res = launch_ramp(
+        drv,
+        floor_top=args.floor_top,
+        floor_base=args.floor_base,
+        sublevel_top=args.sublevel_top,
+        pt_apoio=_parse_coord(args.apoio),
+        pt_lat1=_parse_coord(args.lat1) if args.lat1 else None,
+        pt_lat2=_parse_coord(args.lat2) if args.lat2 else None,
+        guide_lat1=_parse_segment(args.guide_lat1),
+        guide_lat2=_parse_segment(args.guide_lat2),
+        cleanup_guides=not args.keep_guides,
+        pt_base=_parse_coord(args.base),
+        name=args.name,
+        tipo=args.tipo,
+        ambiente=args.ambiente,
+        grupo=args.grupo,
+        acidental=args.acidental,
+        revestimento=args.revestimento,
+        espessura=args.espessura,
+        ec=args.ec,
+        ee=args.ee,
+        enx=args.enx,
+        eny=args.eny,
+        enchimento_tipo=args.enchimento_tipo,
+        enchimento_dim=args.enchimento_dim,
+        vigota_tipo=args.vigota_tipo,
+        vigota_arranjo=args.vigota_arranjo,
+        vigota_altura=args.vigota_altura,
+        clear_extra=args.clear_extra,
+        clear_temp=args.clear_temp,
+        lateral_width=args.lateral_width,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_inclined_beam(args):
+    from eberick_agent.core.inclined import launch_inclined_beam
+    drv = _connect(quiet=True)
+    res = launch_inclined_beam(
+        drv,
+        floor_top=args.floor_top,
+        floor_base=args.floor_base,
+        from_node=args.from_node,
+        from_xy=_parse_coord(args.from_xy) if args.from_xy else None,
+        to_node=args.to_node,
+        to_xy=_parse_coord(args.to_xy) if args.to_xy else None,
+        sublevel_top=args.sublevel_top,
+        sublevel_base=args.sublevel_base,
+        kind=args.kind,
+        name=args.name,
+        ambiente=args.ambiente,
+        secao_tipo=args.secao_tipo,
+        bw=args.bw,
+        h=args.h,
+        bf=args.bf,
+        hf=args.hf,
+        material=args.material,
+        classe=args.classe,
+        familia=args.familia,
+        grupo_perfil=args.grupo_perfil,
+        secao_perfil=args.secao_perfil,
+        rotacao=args.rotacao,
+        elev_ini=args.elev_ini,
+        elev_fim=args.elev_fim,
+        carga_extra=args.carga_extra,
+        clear_extra=args.clear_extra,
+        clear_temp=args.clear_temp,
+        side_xy=_parse_coord(args.side) if args.side else None,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
+def cmd_inclined_bar(args):
+    from eberick_agent.core.inclined import launch_inclined_bar
+    drv = _connect(quiet=True)
+    res = launch_inclined_bar(
+        drv,
+        floor_top=args.floor_top,
+        floor_base=args.floor_base,
+        from_node=args.from_node,
+        from_xy=_parse_coord(args.from_xy) if args.from_xy else None,
+        to_node=args.to_node,
+        to_xy=_parse_coord(args.to_xy) if args.to_xy else None,
+        sublevel_top=args.sublevel_top,
+        sublevel_base=args.sublevel_base,
+        width=args.width,
+        side_xy=_parse_coord(args.side) if args.side else None,
+        apply=args.apply,
+    )
+    _out(res, True if args.json else False)
+
+
 def cmd_crq_beams(args):
     from eberick_agent.core.crq_parser import parse_crq_beams
     res = parse_crq_beams(args.crq_path)
@@ -2200,6 +2297,92 @@ def build_parser():
     p_sp.add_argument("--clear-temp", action="store_true", help="Garantir remoção de temperatura/retração")
     p_sp.add_argument("--create", action="store_true", help="Criar escada via '+' se não existir")
     p_sp.set_defaults(func=cmd_stair_landing)
+
+    # ramp (rampa estrutural independente — laje inclinada R1, R2...)
+    p_rmp = sub.add_parser("ramp", help="Lançamento de rampas estruturais (lajes inclinadas R1, R2...)")
+    sp_rmp = p_rmp.add_subparsers(dest="ramp_cmd", required=True)
+    p_rl = sp_rmp.add_parser("launch", help="Lança uma rampa estrutural ('rampa') do pavimento superior até o inferior (dry-run sem --apply)")
+    p_rl.add_argument("--floor-top", required=True, help="Pavimento superior (ex: 'Laje 1', 'Acima')")
+    p_rl.add_argument("--floor-base", help="Pavimento inferior (ex: 'Baldrame', 'Intermediário (altura 150)')")
+    p_rl.add_argument("--sublevel-top", help="Subnível opcional no pavimento superior (ex: 'Croqui (altura 150)')")
+    p_rl.add_argument("--apoio", required=True, help="Coordenada X,Y da 1ª linha (apoio superior)")
+    p_rl.add_argument("--lat1", help="Coordenada X,Y da 2ª linha (lateral 1 — opcional se usar --guide-lat1)")
+    p_rl.add_argument("--lat2", help="Coordenada X,Y da 3ª linha (lateral 2 — opcional se usar --guide-lat2)")
+    p_rl.add_argument("--guide-lat1", help="Linha guia temporária para a lateral 1 ('X1,Y1:X2,Y2'), apagada ao final")
+    p_rl.add_argument("--guide-lat2", help="Linha guia temporária para a lateral 2 ('X1,Y1:X2,Y2'), apagada ao final")
+    p_rl.add_argument("--keep-guides", action="store_true", help="Manter as linhas guia após lançar a rampa")
+    p_rl.add_argument("--base", required=True, help="Coordenada X,Y da barra/viga de base no pavimento inferior")
+    p_rl.add_argument("--name", help="Nome da rampa (ex: 'R1')")
+    p_rl.add_argument("--tipo", default="Maciça", help="Tipo de laje da rampa (padrão: 'Maciça'; suporta todos os 13 tipos: Nervurada, Pré-moldada, Treliçada 1D/2D, Painel..., Vigota protendida, Alveolar)")
+    p_rl.add_argument("--ambiente", help="Ambiente ('Externo', 'Contato com solo')")
+    p_rl.add_argument("--grupo", help="Grupo de carga NBR 6120 (opcional; 'Nenhum' se informar acidental/revestimento)")
+    p_rl.add_argument("--acidental", type=float, help="Carga acidental em kgf/m²")
+    p_rl.add_argument("--revestimento", type=float, help="Carga permanente/revestimento em kgf/m²")
+    p_rl.add_argument("--espessura", type=float, help="Espessura total em cm (ex: 12)")
+    p_rl.add_argument("--ec", type=float, help="Espessura da capa ec em cm (lajes nervuradas/treliçadas)")
+    p_rl.add_argument("--ee", type=float, help="Altura do enchimento ee em cm")
+    p_rl.add_argument("--enx", type=float, help="Largura das nervuras enx em cm")
+    p_rl.add_argument("--eny", type=float, help="Largura das nervuras eny em cm")
+    p_rl.add_argument("--enchimento-tipo", help="Tipo de enchimento (ex: 'Bloco cerâmico', 'EPS')")
+    p_rl.add_argument("--enchimento-dim", help="Dimensão do enchimento")
+    p_rl.add_argument("--vigota-tipo", help="Tipo de vigota protendida")
+    p_rl.add_argument("--vigota-arranjo", help="Arranjo da vigota protendida ('Simples', 'Dupla')")
+    p_rl.add_argument("--vigota-altura", help="Altura da vigota protendida")
+    p_rl.add_argument("--clear-extra", action="store_true", help="Garantir remoção de carga extra")
+    p_rl.add_argument("--clear-temp", action="store_true", help="Garantir remoção de temperatura/retração")
+    p_rl.add_argument("--lateral-width", type=float, default=0.0, help="Largura das barras laterais em cm (padrão: 0)")
+    p_rl.add_argument("--apply", action="store_true", help="Executar lançamento ao vivo (sem --apply faz dry-run)")
+    p_rl.set_defaults(func=cmd_ramp_launch)
+
+    # inclined (vigas inclinadas e barras inclinadas!)
+    p_inc = sub.add_parser("inclined", help="Elementos inclinados entre pavimentos: vigas inclinadas (concreto/genérica/metálica) e barras inclinadas")
+    sp_inc = p_inc.add_subparsers(dest="inclined_cmd", required=True)
+
+    p_ib = sp_inc.add_parser("beam", help="Lança uma viga inclinada ('vigaincl'|'vigagincl'|'vigamincl') conectando nós/pilares de dois pavimentos (dry-run sem --apply)")
+    p_ib.add_argument("--floor-top", required=True, help="Pavimento superior de origem (ex: 'Laje 1', 'Acima')")
+    p_ib.add_argument("--floor-base", required=True, help="Pavimento inferior de destino (ex: 'Baldrame', 'Intermediário (altura 150)')")
+    p_ib.add_argument("--sublevel-top", help="Subnível opcional no pavimento superior")
+    p_ib.add_argument("--sublevel-base", help="Subnível opcional no pavimento inferior")
+    p_ib.add_argument("--from-node", help="Nome do pilar/elemento do nó superior (ex: 'P1') — resolvido automaticamente no croqui")
+    p_ib.add_argument("--from-xy", help="Coordenada X,Y direta do nó superior (alternativa a --from-node)")
+    p_ib.add_argument("--to-node", help="Nome do pilar/elemento do nó inferior (ex: 'P4') — resolvido automaticamente no croqui")
+    p_ib.add_argument("--to-xy", help="Coordenada X,Y direta do nó inferior (alternativa a --to-node)")
+    p_ib.add_argument("--kind", default="concreto", choices=["concreto", "generica", "metalica"], help="Tipo: concreto (vigaincl), generica (vigagincl) ou metalica (vigamincl)")
+    p_ib.add_argument("--name", help="Nome da viga inclinada (ex: 'V10')")
+    p_ib.add_argument("--ambiente", help="Ambiente ('Externo', 'Interno', 'Contato com solo') — apenas concreto")
+    p_ib.add_argument("--secao-tipo", help="Tipo de seção de concreto ('retangular', 'seção T', 'seção I', 'seção L', 'seção L inv.', 'seção T inv.')")
+    p_ib.add_argument("--bw", type=float, help="Largura bw em cm (concreto)")
+    p_ib.add_argument("--h", type=float, help="Altura h em cm (concreto)")
+    p_ib.add_argument("--bf", type=float, help="Largura da mesa bf em cm (seções T/I/L)")
+    p_ib.add_argument("--hf", type=float, help="Altura da mesa hf em cm (seções T/I/L)")
+    p_ib.add_argument("--material", help="Material (genérica/metálica, ex: 'Aço estrutural', 'Madeira', 'Concreto')")
+    p_ib.add_argument("--classe", help="Classe do material (genérica/metálica, ex: 'ASTM - A36')")
+    p_ib.add_argument("--familia", help="Família de perfil (ex: 'Família I', 'Família U')")
+    p_ib.add_argument("--grupo-perfil", help="Grupo de perfil (ex: 'W - Laminado a quente')")
+    p_ib.add_argument("--secao-perfil", help="Seção do perfil (ex: 'CE200x22')")
+    p_ib.add_argument("--rotacao", type=float, help="Rotação da seção em graus (genérica/metálica)")
+    p_ib.add_argument("--elev-ini", type=float, help="Elevação na extremidade superior em cm")
+    p_ib.add_argument("--elev-fim", type=float, help="Elevação na extremidade inferior em cm")
+    p_ib.add_argument("--carga-extra", type=float, help="Carga linear extra em kgf/m")
+    p_ib.add_argument("--clear-extra", action="store_true", help="Remover carga extra")
+    p_ib.add_argument("--clear-temp", action="store_true", help="Remover temperatura/retração")
+    p_ib.add_argument("--side", help="Coordenada X,Y do lado da seção para fixar face (omita para centralizar com Enter)")
+    p_ib.add_argument("--apply", action="store_true", help="Executar lançamento ao vivo (sem --apply faz dry-run)")
+    p_ib.set_defaults(func=cmd_inclined_beam)
+
+    p_ibar = sp_inc.add_parser("bar", help="Lança uma barra inclinada ('barraincl') entre nós/pilares de dois pavimentos (dry-run sem --apply)")
+    p_ibar.add_argument("--floor-top", required=True, help="Pavimento superior de origem")
+    p_ibar.add_argument("--floor-base", required=True, help="Pavimento inferior de destino")
+    p_ibar.add_argument("--sublevel-top", help="Subnível opcional no pavimento superior")
+    p_ibar.add_argument("--sublevel-base", help="Subnível opcional no pavimento inferior")
+    p_ibar.add_argument("--from-node", help="Nome do pilar/elemento do nó superior (ex: 'P1')")
+    p_ibar.add_argument("--from-xy", help="Coordenada X,Y direta do nó superior")
+    p_ibar.add_argument("--to-node", help="Nome do pilar/elemento do nó inferior (ex: 'P4')")
+    p_ibar.add_argument("--to-xy", help="Coordenada X,Y direta do nó inferior")
+    p_ibar.add_argument("--width", type=float, default=0.0, help="Largura da barra em cm (0 = bordo livre sem deslocamento; padrão: 0)")
+    p_ibar.add_argument("--side", help="Coordenada X,Y do lado do eixo (usado apenas se --width > 0; omita para centralizar)")
+    p_ibar.add_argument("--apply", action="store_true", help="Executar lançamento ao vivo (sem --apply faz dry-run)")
+    p_ibar.set_defaults(func=cmd_inclined_bar)
 
     # crq (exact geometry helper from exported CRQ files!)
     p_cq = sub.add_parser("crq", help="Utilitários geométricos sobre arquivos .crq (offline)")

@@ -522,6 +522,8 @@ def eberick_stair_launch(
     pt_lat2: Optional[List[float]] = None,
     guide_lat1: Optional[List[List[float]]] = None,
     guide_lat2: Optional[List[List[float]]] = None,
+    flight_name: Optional[str] = None,
+    grupo: Optional[str] = None,
     tipo_secao: Optional[str] = None,
     espessura: Optional[float] = None,
     revestimento: Optional[float] = None,
@@ -529,10 +531,13 @@ def eberick_stair_launch(
     piso: Optional[float] = None,
     espelho: Optional[float] = None,
     primeira_face: Optional[float] = None,
+    lateral_width: float = 0.0,
+    clear_extra: bool = False,
+    clear_temp: bool = False,
     auto_adjust: bool = True,
 ) -> Dict[str, Any]:
-    """Lança um lance de escada completo por coordenadas (suporta linhas guia temporárias
-    guide_lat1=[[x1,y1],[x2,y2]] criadas e apagadas automaticamente)."""
+    """Lança um lance de escada completo por coordenadas ('Fundo plano', 'Plissada' ou 'Rampa').
+    Suporta linhas guia temporárias guide_lat1=[[x1,y1],[x2,y2]] criadas e apagadas automaticamente."""
     return _drv().launch_stair_flight(
         floor_top=floor_top,
         stair_name=stair_name,
@@ -541,16 +546,228 @@ def eberick_stair_launch(
         pt_lat2=tuple(pt_lat2) if pt_lat2 else None,
         pt_base=tuple(pt_base),
         floor_base=floor_base,
-        tipo_secao=tipo_secao,
+        flight_name=flight_name,
+        grupo=grupo,
+        tipo=tipo_secao,
         espessura=espessura,
         piso=piso,
         espelho=espelho,
         primeira_face=primeira_face,
         revestimento=revestimento,
         acidental=acidental,
+        lateral_width=lateral_width,
+        clear_extra=clear_extra,
+        clear_temp=clear_temp,
         guide_lat1=(tuple(guide_lat1[0]), tuple(guide_lat1[1])) if guide_lat1 else None,
         guide_lat2=(tuple(guide_lat2[0]), tuple(guide_lat2[1])) if guide_lat2 else None,
-        auto_adjust=auto_adjust,
+        adjust_steps=auto_adjust,
+    )
+
+
+@mcp.tool()
+def eberick_stair_landing(
+    floor: str,
+    stair_name: str,
+    pt_interior: List[float],
+    landing_name: Optional[str] = None,
+    grupo: Optional[str] = None,
+    espessura: Optional[float] = None,
+    elevacao: Optional[float] = None,
+    revestimento: Optional[float] = None,
+    acidental: Optional[float] = None,
+    clear_extra: bool = False,
+    clear_temp: bool = False,
+    create_stair: bool = False,
+) -> Dict[str, Any]:
+    """Lança um patamar de escada ('patamar') em um ponto interior do pavimento/nível intermediário."""
+    return _drv().launch_stair_landing(
+        floor=floor,
+        stair_name=stair_name,
+        pt_interior=tuple(pt_interior),
+        landing_name=landing_name,
+        grupo=grupo,
+        espessura=espessura,
+        elevacao=elevacao,
+        revestimento=revestimento,
+        acidental=acidental,
+        clear_extra=clear_extra,
+        clear_temp=clear_temp,
+        create_stair=create_stair,
+    )
+
+
+@mcp.tool()
+def eberick_ramp_launch(
+    floor_top: str,
+    pt_apoio: List[float],
+    pt_base: List[float],
+    floor_base: Optional[str] = None,
+    sublevel_top: Optional[str] = None,
+    pt_lat1: Optional[List[float]] = None,
+    pt_lat2: Optional[List[float]] = None,
+    guide_lat1: Optional[List[List[float]]] = None,
+    guide_lat2: Optional[List[List[float]]] = None,
+    cleanup_guides: bool = True,
+    name: Optional[str] = None,
+    tipo: str = "Maciça",
+    ambiente: Optional[str] = None,
+    grupo: Optional[str] = None,
+    acidental: Optional[float] = None,
+    revestimento: Optional[float] = None,
+    espessura: Optional[float] = None,
+    ec: Optional[float] = None,
+    ee: Optional[float] = None,
+    enx: Optional[float] = None,
+    eny: Optional[float] = None,
+    enchimento_tipo: Optional[str] = None,
+    enchimento_dim: Optional[str] = None,
+    vigota_tipo: Optional[str] = None,
+    vigota_arranjo: Optional[str] = None,
+    vigota_altura: Optional[str] = None,
+    clear_extra: bool = False,
+    clear_temp: bool = False,
+    lateral_width: float = 0.0,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lança uma rampa estrutural independente (`rampa` — laje inclinada R1, R2...) suportando
+    todos os 13 tipos de laje do Eberick e linhas guia temporárias automáticas.
+    Dry-run por padrão; passe apply=True para lançar ao vivo."""
+    from eberick_agent.core.inclined import launch_ramp
+    return launch_ramp(
+        _drv(),
+        floor_top=floor_top,
+        floor_base=floor_base,
+        sublevel_top=sublevel_top,
+        pt_apoio=tuple(pt_apoio),
+        pt_lat1=tuple(pt_lat1) if pt_lat1 else None,
+        pt_lat2=tuple(pt_lat2) if pt_lat2 else None,
+        guide_lat1=(tuple(guide_lat1[0]), tuple(guide_lat1[1])) if guide_lat1 else None,
+        guide_lat2=(tuple(guide_lat2[0]), tuple(guide_lat2[1])) if guide_lat2 else None,
+        cleanup_guides=cleanup_guides,
+        pt_base=tuple(pt_base),
+        name=name,
+        tipo=tipo,
+        ambiente=ambiente,
+        grupo=grupo,
+        acidental=acidental,
+        revestimento=revestimento,
+        espessura=espessura,
+        ec=ec,
+        ee=ee,
+        enx=enx,
+        eny=eny,
+        enchimento_tipo=enchimento_tipo,
+        enchimento_dim=enchimento_dim,
+        vigota_tipo=vigota_tipo,
+        vigota_arranjo=vigota_arranjo,
+        vigota_altura=vigota_altura,
+        clear_extra=clear_extra,
+        clear_temp=clear_temp,
+        lateral_width=lateral_width,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_inclined_beam_launch(
+    floor_top: str,
+    floor_base: str,
+    from_node: Optional[str] = None,
+    from_xy: Optional[List[float]] = None,
+    to_node: Optional[str] = None,
+    to_xy: Optional[List[float]] = None,
+    sublevel_top: Optional[str] = None,
+    sublevel_base: Optional[str] = None,
+    kind: str = "concreto",
+    name: Optional[str] = None,
+    ambiente: Optional[str] = None,
+    secao_tipo: Optional[str] = None,
+    bw: Optional[float] = None,
+    h: Optional[float] = None,
+    bf: Optional[float] = None,
+    hf: Optional[float] = None,
+    material: Optional[str] = None,
+    classe: Optional[str] = None,
+    familia: Optional[str] = None,
+    grupo_perfil: Optional[str] = None,
+    secao_perfil: Optional[str] = None,
+    rotacao: Optional[float] = None,
+    elev_ini: Optional[float] = None,
+    elev_fim: Optional[float] = None,
+    carga_extra: Optional[float] = None,
+    clear_extra: bool = False,
+    clear_temp: bool = False,
+    side_xy: Optional[List[float]] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lança uma viga inclinada (`vigaincl` concreto | `vigagincl` genérica | `vigamincl` metálica)
+    conectando um nó/pilar de floor_top a floor_base (aceita nomes como 'P1'/'P4' ou coordenadas XY).
+    Dry-run por padrão; passe apply=True para lançar ao vivo."""
+    from eberick_agent.core.inclined import launch_inclined_beam
+    return launch_inclined_beam(
+        _drv(),
+        floor_top=floor_top,
+        floor_base=floor_base,
+        from_node=from_node,
+        from_xy=tuple(from_xy) if from_xy else None,
+        to_node=to_node,
+        to_xy=tuple(to_xy) if to_xy else None,
+        sublevel_top=sublevel_top,
+        sublevel_base=sublevel_base,
+        kind=kind,
+        name=name,
+        ambiente=ambiente,
+        secao_tipo=secao_tipo,
+        bw=bw,
+        h=h,
+        bf=bf,
+        hf=hf,
+        material=material,
+        classe=classe,
+        familia=familia,
+        grupo_perfil=grupo_perfil,
+        secao_perfil=secao_perfil,
+        rotacao=rotacao,
+        elev_ini=elev_ini,
+        elev_fim=elev_fim,
+        carga_extra=carga_extra,
+        clear_extra=clear_extra,
+        clear_temp=clear_temp,
+        side_xy=tuple(side_xy) if side_xy else None,
+        apply=apply,
+    )
+
+
+@mcp.tool()
+def eberick_inclined_bar_launch(
+    floor_top: str,
+    floor_base: str,
+    from_node: Optional[str] = None,
+    from_xy: Optional[List[float]] = None,
+    to_node: Optional[str] = None,
+    to_xy: Optional[List[float]] = None,
+    sublevel_top: Optional[str] = None,
+    sublevel_base: Optional[str] = None,
+    width: float = 0.0,
+    side_xy: Optional[List[float]] = None,
+    apply: bool = False,
+) -> Dict[str, Any]:
+    """Lança uma barra inclinada (`barraincl` — bordo livre se width=0, ou contorno com deslocamento)
+    entre um nó/pilar de floor_top e floor_base (aceita nomes ou coordenadas XY). Dry-run sem apply=True."""
+    from eberick_agent.core.inclined import launch_inclined_bar
+    return launch_inclined_bar(
+        _drv(),
+        floor_top=floor_top,
+        floor_base=floor_base,
+        from_node=from_node,
+        from_xy=tuple(from_xy) if from_xy else None,
+        to_node=to_node,
+        to_xy=tuple(to_xy) if to_xy else None,
+        sublevel_top=sublevel_top,
+        sublevel_base=sublevel_base,
+        width=width,
+        side_xy=tuple(side_xy) if side_xy else None,
+        apply=apply,
     )
 
 

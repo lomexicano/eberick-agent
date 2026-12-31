@@ -44,7 +44,9 @@ Quando o usuário fornecer um arquivo `.ifc` arquitetônico para estruturar do z
   - `eberick-cli floors list|add|edit|intermediate|copy|import-crq|export-crq`
   - `eberick-cli ifc link|list|align|cut-plane|options|export`
   - `eberick-cli desenho open|import-dxf|origin|from-ifc`
-  - `eberick-cli stair launch|landing`
+  - `eberick-cli stair launch|landing` (`Fundo plano`, `Plissada`, `Rampa` + patamares)
+  - `eberick-cli ramp launch` (rampas estruturais independentes `R1, R2...` nos 13 tipos de laje; dry-run sem `--apply`)
+  - `eberick-cli inclined beam|bar` (vigas inclinadas `concreto`/`generica`/`metalica` e barras inclinadas `barraincl` por nome de pilar/nó ou XY; dry-run sem `--apply`)
   - `eberick-cli cad prompt|send|run|locate|measure|check|undo`
   - `eberick-cli cad copy-data|fixity|beam-links|foundation-links|slab-fixity|delete|beam-to-bar|pillar-to-node|convert-pillar|remove-stack|add-beam-span|divide-beam|unify-beams|rotate-pillar|node|fix-section|opening|camber|load|cut|renumber|move-text`
   - `eberick-cli cad draw|text|dim|line-tool|transform`
